@@ -1,0 +1,125 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div style="max-width: 900px; margin: 0 auto; padding-bottom: 4rem;">
+    
+    <!-- PENDING REQUESTS SECTION (For Drivers) -->
+    {% if pending_requests %}
+        <h3 style="font-size: 1.5rem; margin-bottom: 1.5rem; color: var(--text-main); font-weight: 700;">Incoming Requests</h3>
+        {% for req in pending_requests %}
+        <div class="eco-card" style="padding: 1.5rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-weight: 700; color: var(--text-main); margin-bottom: 5px; font-size: 1.1rem;">
+                    Passenger: <span style="color: var(--primary)">{{ req.passenger.username }}</span>
+                </div>
+                <div style="font-size: 0.95rem; color: var(--text-secondary);">
+                    Ride: {{ req.ride.start_location }} → {{ req.ride.end_location }}<br>
+                    Fare: <span style="color: var(--text-main); font-weight: 600;">₹{{ req.offered_price }}</span>
+                </div>
+            </div>
+            <div>
+                <a href="{% url 'approve_ride_request' req.id %}" class="btn-primary" style="background-color: var(--success);">Approve</a>
+            </div>
+        </div>
+        {% endfor %}
+        <div style="margin-bottom: 3rem;"></div>
+    {% endif %}
+
+    <h2 style="font-size: 1.8rem; margin-bottom: 2rem; color: var(--text-main); font-weight: 700;">My Journeys</h2>
+
+    <!-- DRIVER SECTION -->
+    {% if driven_rides %}
+        <h3 style="color: var(--text-secondary); font-size: 0.85rem; text-transform: uppercase; margin-bottom: 1.5rem; letter-spacing: 1px; font-weight: 700;">Offered Rides</h3>
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        {% for ride in driven_rides %}
+        <div class="eco-card" style="padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; transition: transform 0.2s;">
+            <div>
+                <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                    {{ ride.start_location }} <span style="color: var(--text-secondary); margin: 0 5px;">→</span> {{ ride.end_location }}
+                </div>
+                <div style="color: var(--text-secondary); font-size: 0.95rem; display: flex; gap: 15px; align-items: center;">
+                    <div style="display: flex; gap: 8px;">
+                        <span style="background: #ECFDF5; color: var(--primary); padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            {{ ride.departure_time|date:"M d" }}
+                        </span>
+                        <span style="background: #F3F4F6; color: var(--text-secondary); padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            {{ ride.departure_time|date:"H:i" }}
+                        </span>
+                    </div>
+                    <span style="background: {% if ride.status == 'COMPLETED' %}#D1FAE5{% else %}#F3F4F6{% endif %}; color: {% if ride.status == 'COMPLETED' %}#065F46{% else %}#374151{% endif %}; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 700;">
+                        {{ ride.get_status_display }}
+                    </span>
+                </div>
+            </div>
+            <a href="{% url 'ride_chat' ride.id %}" class="btn-primary" style="padding: 8px 16px; font-size: 0.9rem; background: var(--bg-sidebar);">Chat</a>
+        </div>
+        {% endfor %}
+        </div>
+        <div style="margin-bottom: 3rem;"></div>
+    {% endif %}
+
+    <!-- PASSENGER SECTION -->
+    {% if passenger_trips %}
+        <h3 style="color: var(--text-secondary); font-size: 0.85rem; text-transform: uppercase; margin-bottom: 1.5rem; letter-spacing: 1px; font-weight: 700;">Requested Trips</h3>
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        {% for trip in passenger_trips %}
+        <div class="eco-card" style="padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; transition: transform 0.2s;">
+            <div>
+                <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                    {{ trip.ride.start_location }} <span style="color: var(--text-secondary); margin: 0 5px;">→</span> {{ trip.ride.end_location }}
+                </div>
+                
+                <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                    <span style="background: #ECFDF5; color: var(--primary); padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        {{ trip.ride.departure_time|date:"M d" }}
+                    </span>
+                    <span style="background: #F3F4F6; color: var(--text-secondary); padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        {{ trip.ride.departure_time|date:"H:i" }}
+                    </span>
+                </div>
+                <div style="color: var(--text-secondary); font-size: 0.95rem; display: flex; gap: 15px; align-items: center;">
+                    <span>Pilot: <span style="color: var(--text-main); font-weight: 600;">{{ trip.ride.driver.username }}</span></span>
+                    <span style="font-weight: 700; color: {% if trip.status == 'APPROVED' %}var(--success){% elif trip.status == 'REJECTED' %}var(--danger){% else %}#F59E0B{% endif %}">
+                        {{ trip.get_status_display }}
+                    </span>
+                </div>
+            </div>
+            
+            {% if trip.status == 'APPROVED' %}
+                {% if trip.ride.status == 'COMPLETED' %}
+                    <a href="{% url 'confirm_payment' trip.id %}" class="btn-primary" style="padding: 8px 16px; font-size: 0.9rem; background: var(--success); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);">
+                        Confirm Payment
+                    </a>
+                {% else %}
+                    <a href="{% url 'ride_chat' trip.ride.id %}" class="btn-primary" style="padding: 8px 16px; font-size: 0.9rem; background: var(--bg-sidebar);">Chat</a>
+                {% endif %}
+            {% elif trip.status == 'COMPLETED' %}
+                <div style="padding: 8px 16px; background: #D1FAE5; color: #065F46; border-radius: 8px; font-size: 0.85rem; font-weight: 700;">Paid & Completed</div>
+            {% elif trip.status == 'PENDING' %}
+                <a href="{% url 'delete_request' trip.id %}" class="btn-primary" style="padding: 8px 16px; font-size: 0.9rem; background: var(--danger); box-shadow: none;">Cancel</a>
+            {% else %}
+                <div style="padding: 8px 16px; background: #F3F4F6; color: var(--text-secondary); border-radius: 8px; font-size: 0.85rem; font-weight: 600;">{{ trip.status }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if not driven_rides and not passenger_trips %}
+        <div class="eco-card" style="text-align: center; padding: 4rem; color: var(--text-secondary);">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="margin-bottom: 1rem; opacity: 0.5;">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M16 16s-1.5-2-4-2-4 2-4 2"></path>
+                <line x1="9" y1="9" x2="9.01" y2="9"></line>
+                <line x1="15" y1="9" x2="15.01" y2="9"></line>
+            </svg>
+            <p>No active ride protocols found.</p>
+            <a href="{% url 'search_rides' %}" class="btn-primary" style="margin-top: 1rem;">Find a Ride</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

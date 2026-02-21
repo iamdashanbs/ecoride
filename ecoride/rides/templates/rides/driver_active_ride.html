@@ -1,0 +1,627 @@
+{% extends 'rides/base.html' %}
+{% load static %}
+
+{% block extra_head %}
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+
+<style>
+    :root {
+        --primary-color: #0F172A;
+        --accent-color: #3B82F6;
+        --success-color: #10B981;
+        --bg-color: #F8FAFC;
+    }
+
+    body {
+        background-color: var(--bg-color);
+        height: 100vh;
+        overflow: hidden; /* Prevent scrolling, app-like feel */
+    }
+
+    /* FULL SCREEN MAP BACKGROUND */
+    #map-background {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+    }
+
+    /* TOP BAR (Floating) */
+    .top-bar-floating {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        right: 20px;
+        z-index: 1000;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(8px);
+        padding: 12px 20px;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border: 1px solid rgba(0,0,0,0.05);
+    }
+    
+    .passenger-info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .passenger-avatar {
+        width: 40px;
+        height: 40px;
+        background: #E2E8F0;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: #64748B;
+    }
+
+    /* BOTTOM SHEET CONTAINER */
+    .bottom-sheet-container {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        z-index: 1000;
+        padding: 0 20px 20px 20px;
+        pointer-events: none; /* Let clicks pass through empty space */
+        display: flex;
+        justify-content: center;
+    }
+
+    /* CARD STYLES */
+    .action-card {
+        background: white;
+        width: 100%;
+        max-width: 500px;
+        border-radius: 24px;
+        padding: 24px;
+        box-shadow: 0 -10px 40px rgba(0,0,0,0.1);
+        pointer-events: auto;
+        transform: translateY(100%); /* Initial hidden state */
+        opacity: 0;
+        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        display: none; /* Hidden by default */
+    }
+
+    .action-card.active {
+        display: block;
+        transform: translateY(0);
+        opacity: 1;
+    }
+
+    /* STEP VISUALS */
+    .step-badge {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--accent-color);
+        margin-bottom: 8px;
+        display: block;
+    }
+
+    .step-title {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: var(--primary-color);
+        margin: 0 0 8px 0;
+    }
+
+    .step-desc {
+        color: #64748B;
+        font-size: 0.95rem;
+        margin-bottom: 24px;
+        line-height: 1.5;
+    }
+
+    /* BUTTONS */
+    .btn-action {
+        width: 100%;
+        padding: 16px;
+        border-radius: 16px;
+        font-size: 1.1rem;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+        transition: transform 0.1s, box-shadow 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+    .btn-action:active {
+        transform: scale(0.98);
+    }
+    
+    .btn-primary-g {
+        background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);
+        color: white;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+    
+    .btn-success-g {
+        background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+        color: white;
+        box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3);
+    }
+    
+    /* INPUTS */
+    .otp-input {
+        width: 100%;
+        font-size: 2rem;
+        text-align: center;
+        letter-spacing: 12px;
+        border: 2px solid #E2E8F0;
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 20px;
+        font-weight: 700;
+        color: var(--primary-color);
+        transition: border-color 0.2s;
+    }
+    .otp-input:focus {
+        outline: none;
+        border-color: var(--accent-color);
+    }
+    .otp-input::placeholder {
+        letter-spacing: 1px;
+        font-size: 1rem;
+        font-weight: 400;
+        color: #CBD5E1;
+    }
+
+    /* Cancel Modal */
+    .modal-overlay {
+        position: fixed; top:0; left:0; width:100%; height:100%;
+        background: rgba(0,0,0,0.5); z-index: 2000;
+        display: none; justify-content: center; align-items: center;
+        backdrop-filter: blur(4px);
+    }
+
+    /* Hide Leaflet Routing Machine Interface */
+    .leaflet-routing-container {
+        display: none !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- 1. MAP BACKGROUND -->
+<div id="map-background"></div>
+
+<!-- 2. TOP FLOATING BAR -->
+<div class="top-bar-floating">
+    {% if ride_request %}
+    <div class="passenger-info">
+        <div class="passenger-avatar">{{ ride.passenger.username|make_list|first|upper }}</div>
+        <div>
+            <div style="font-weight: 700; color: var(--primary-color);">{{ ride.passenger.username }}</div>
+            <div style="font-size: 0.8rem; color: #64748B;" id="status-text">Connecting...</div>
+        </div>
+    </div>
+    {% else %}
+    <div class="passenger-info">
+        <div class="passenger-avatar" style="background: #fbbf24; color: #78350f;">?</div>
+        <div>
+            <div style="font-weight: 700; color: var(--primary-color);">Waiting for Passenger</div>
+            <div style="font-size: 0.8rem; color: #64748B;" id="status-text">Navigating to Pickup...</div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <button onclick="openCancelModal()" style="border: none; background: #FEE2E2; color: #EF4444; padding: 8px 16px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 600;">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 18L18 6M6 6l12 12"></path></svg>
+        Cancel Ride
+    </button>
+</div>
+
+<!-- 3. BOTTOM CARDS (STEPS) -->
+<div class="bottom-sheet-container">
+    
+    <!-- STEP 1: PICKUP -->
+    <div id="card-step-1" class="action-card">
+        <span class="step-badge">Phase 1 • Pickup</span>
+        <h2 class="step-title">Drive to Pickup</h2>
+        <p class="step-desc">
+            <span style="color: black; font-weight: 600;">📍 {{ ride.start_location }}</span><br>
+            Navigate to the passenger's location.
+        </p>
+        <button id="btn-arrived" class="btn-action btn-primary-g">
+            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            I've Arrived
+        </button>
+    </div>
+
+    <!-- STEP 2: OTP -->
+    <div id="card-step-2" class="action-card">
+        <span class="step-badge" style="color: var(--success-color);">Phase 2 • Verification</span>
+        <h2 class="step-title">Verify Rider</h2>
+        <p class="step-desc">Ask the passenger for the 4-digit start code.</p>
+        
+        <form onsubmit="verifyOTP(event)">
+            <input type="number" id="otp-input" class="otp-input" placeholder="Enter OTP" maxlength="4">
+            <button type="submit" class="btn-action btn-success-g">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"></path></svg>
+                Start Ride
+            </button>
+        </form>
+    </div>
+
+    <!-- STEP 3: TRANSIT -->
+    <div id="card-step-3" class="action-card">
+        <span class="step-badge">Phase 3 • In Transit</span>
+        <h2 class="step-title">Heading to Destination</h2>
+        <p class="step-desc">
+            <span style="color: black; font-weight: 600;">🏁 {{ ride.end_location }}</span><br>
+            <span id="dist-display" style="color: var(--accent-color); font-weight: 700;">Calculating distance...</span>
+        </p>
+        <button id="btn-complete-ride" class="btn-action btn-success-g" style="opacity: 0.5; cursor: not-allowed;" disabled>
+            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l18 0M5 21l0-14l10 3l0 11M3 10h2"></path></svg>
+            Complete Ride
+        </button>
+        <div style="text-align: center; margin-top: 10px; font-size: 0.8rem; color: #94A3B8;">Enabled when near destination</div>
+    </div>
+
+</div>
+
+<!-- CANCEL MODAL -->
+<div id="cancelModal" class="modal-overlay">
+    <div class="action-card active" style="max-width: 400px; margin: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="margin: 0; color: #1F2937;">Cancel Ride</h3>
+            <span onclick="document.getElementById('cancelModal').style.display='none'" style="cursor: pointer; font-size: 1.5rem;">×</span>
+        </div>
+        <form action="{% url 'cancel_ride' ride.id %}" method="POST">
+            {% csrf_token %}
+            <select name="reason" style="width: 100%; padding: 12px; border: 1px solid #E5E7EB; border-radius: 12px; margin-bottom: 20px;">
+                <option value="" disabled selected>Select Reason</option>
+                <option value="Emergency">Emergency</option>
+                <option value="Change of Plans">Change of Plans</option>
+                <option value="Traffic">Heavy Traffic</option>
+                <option value="Other">Other</option>
+            </select>
+            <button type="submit" class="btn-action" style="background: #EF4444; color: white;">Confirm Cancellation</button>
+        </form>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    // --- Context ---
+    const RIDE_ID = "{{ ride.id }}";
+    const REQUEST_ID = "{{ ride_request.id|default:'' }}";
+    const CSRF_TOKEN = "{{ csrf_token }}";
+    
+    // Coordinates (Mutable for Geocoding)
+    let PICKUP_LAT = parseFloat("{{ ride.start_lat|default:'0' }}") || 12.9716;
+    let PICKUP_LNG = parseFloat("{{ ride.start_lng|default:'0' }}") || 77.5946;
+    let DEST_LAT = parseFloat("{{ ride.end_lat|default:'0' }}"); // 0 if missing
+    let DEST_LNG = parseFloat("{{ ride.end_lng|default:'0' }}"); // 0 if missing
+
+    // URLs
+    const URL_VERIFY_OTP = "{% url 'verify_ride_otp' %}";
+    const URL_UPDATE_LOC = "{% url 'update_driver_location' %}";
+    const URL_COMPLETE_RIDE = "{% url 'complete_ride_api' %}";
+
+    // Define function globally early to ensure it works even if map init fails
+    window.openCancelModal = () => {
+        console.log("Opening cancel modal");
+        const modal = document.getElementById('cancelModal');
+        if(modal) modal.style.display = 'flex';
+        else console.error("Cancel modal not found");
+    };
+
+    // State
+    let map = null;
+    let routeControl = null;
+    let driverMarker = null;
+    let trackingInterval = null;
+    let currentPhase = 1;
+    let destMarker = null; // Global ref
+
+    // --- INIT ---
+    function initMap() {
+        map = L.map('map-background', {
+            zoomControl: false, // Cleaner look
+            attributionControl: false
+        }).setView([PICKUP_LAT, PICKUP_LNG], 13);
+        
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19
+        }).addTo(map);
+
+        // Markers
+        const startIcon = L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+            iconSize: [25, 41],
+            iconAnchor: [12, 41]
+        });
+        const endIcon = L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+            iconSize: [25, 41],
+            iconAnchor: [12, 41]
+        });
+
+        const pickupMarker = L.marker([PICKUP_LAT, PICKUP_LNG], {icon: startIcon}).addTo(map);
+        
+        // Destination Marker Logic
+        if (DEST_LAT && DEST_LNG) {
+            destMarker = L.marker([DEST_LAT, DEST_LNG], {icon: endIcon}).addTo(map);
+        } else {
+             // Try to geocode if coordinates are missing
+             console.log("Destination coordinates missing, attempting to geocode: {{ ride.end_location }}");
+             geocode("{{ ride.end_location }}", (lat, lng) => {
+                DEST_LAT = lat; DEST_LNG = lng;
+                destMarker = L.marker([lat, lng], {icon: endIcon}).addTo(map);
+                
+                // Refresh Route if tracking is active
+                if (driverMarker) {
+                    const dPos = driverMarker.getLatLng();
+                    drawRoute(dPos.lat, dPos.lng);
+                }
+            });
+        }
+
+        // Geocoding Fallback for Pickup (if default Bangalore)
+        const isDefaultPickup = (Math.abs(PICKUP_LAT - 12.9716) < 0.0001);
+        
+        if (isDefaultPickup && "{{ ride.start_location }}") {
+            geocode("{{ ride.start_location }}", (lat, lng) => {
+                PICKUP_LAT = lat; PICKUP_LNG = lng;
+                pickupMarker.setLatLng([lat, lng]);
+                map.setView([lat, lng], 14);
+                
+                // Refresh Route if tracking is active
+                if (driverMarker) {
+                    const dPos = driverMarker.getLatLng();
+                    drawRoute(dPos.lat, dPos.lng);
+                }
+            });
+        }
+    }
+
+    function geocode(query, cb) {
+        fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`)
+        .then(r=>r.json()).then(d=>{ if(d[0]) cb(parseFloat(d[0].lat), parseFloat(d[0].lon)); });
+    }
+
+    // --- PHASE MANAGEMENT ---
+    function setPhase(phase) {
+        currentPhase = phase;
+        
+        // Hide all cards
+        document.querySelectorAll('.action-card').forEach(el => el.classList.remove('active'));
+        
+        // Show active card
+        if(phase === 1) document.getElementById('card-step-1').classList.add('active');
+        if(phase === 2) document.getElementById('card-step-2').classList.add('active');
+        if(phase === 3) document.getElementById('card-step-3').classList.add('active');
+        
+        // Status Text
+        const statusText = document.getElementById('status-text');
+        if(phase === 1) statusText.innerText = 'Navigating to Pickup...';
+        if(phase === 2) statusText.innerText = 'Arrived at Pickup';
+        if(phase === 3) statusText.innerText = 'Heading to Destination';
+
+        // Logic
+        if (phase === 2) {
+             // In Phase 2: Clear route, Focus on Pickup
+             if(routeControl) map.removeControl(routeControl);
+             map.setView([PICKUP_LAT, PICKUP_LNG], 16); 
+             // Keep tracking enabled (for marker updates) but routing logic in startTracking will skip drawing
+             startTracking(); 
+        } else {
+             // Phase 1 (Pickup) or Phase 3 (Destination)
+             startTracking(); 
+        }
+    }
+
+    // --- TRACKING & ROUTING ---
+    function startTracking() {
+        // Prevent multiple intervals if already running
+        if(trackingInterval) clearInterval(trackingInterval);
+        
+        const loop = () => {
+             if (!navigator.geolocation) {
+                 console.error("Geolocation not supported.");
+                 return;
+             }
+             
+             navigator.geolocation.getCurrentPosition(pos => {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
+                
+                // 1. Update Marker & Backend
+                updateDriverLoc(lat, lng);
+                
+                // 2. Routing Logic (Single Continuous Route)
+                drawRoute(lat, lng);
+                
+                // 3. Proximity Check
+                if(currentPhase === 3) checkProximity(lat, lng);
+                
+             }, err => console.error("Geo Error:", err), {
+                 enableHighAccuracy: true, 
+                 maximumAge: 0, 
+                 timeout: 5000
+             });
+        };
+        
+        // Run immediately
+        loop();
+        // Loop every 15 seconds
+        trackingInterval = setInterval(loop, 15000);
+    }
+
+    function updateDriverLoc(lat, lng) {
+        if(driverMarker) driverMarker.setLatLng([lat, lng]);
+        else {
+             const icon = L.icon({iconUrl: 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png', iconSize: [40, 40]});
+             driverMarker = L.marker([lat, lng], {icon: icon}).addTo(map);
+        }
+        
+        fetch(URL_UPDATE_LOC, {
+             method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
+             body: JSON.stringify({ ride_id: RIDE_ID, lat: lat, lng: lng })
+        })
+        .then(r => r.json())
+        .then(d => {
+            if (d.ride_status === 'destination_reached') {
+                clearInterval(trackingInterval);
+                alert("Destination Reached! Ride Completed.");
+                window.location.href = "{% url 'dashboard' %}";
+            }
+        })
+        .catch(err => console.error("Location Update Error", err));
+    }
+
+    function drawRoute(driverLat, driverLng) {
+        const waypointsData = JSON.parse('{{ json_waypoints|escapejs }}' || '[]');
+        
+        let routePoints = [L.latLng(driverLat, driverLng)];
+        waypointsData.forEach(wp => {
+            if (wp.type === 'passenger_pickup') {
+                routePoints.push(L.latLng(wp.lat, wp.lng));
+            }
+        });
+        
+        const destWp = waypointsData.find(wp => wp.type === 'destination');
+        if (destWp && destWp.lat && destWp.lng) {
+            routePoints.push(L.latLng(destWp.lat, destWp.lng));
+        } else if (DEST_LAT && DEST_LNG) {
+            routePoints.push(L.latLng(DEST_LAT, DEST_LNG));
+        }
+
+        if (routeControl) {
+            routeControl.setWaypoints(routePoints);
+            return;
+        }
+
+        routeControl = L.Routing.control({
+            waypoints: routePoints,
+            router: L.Routing.osrmv1({
+                serviceUrl: 'https://router.project-osrm.org/route/v1',
+                profile: 'driving'
+            }),
+            lineOptions: { styles: [{color: '#3b82f6', opacity: 0.8, weight: 5}] },
+            createMarker: function(i, wp, nWps) {
+                if (i === 0) return null; // Driver marker is handled separately
+                if (i === nWps - 1) { // Destination
+                    return L.marker(wp.latLng, {
+                        icon: L.icon({
+                            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                            iconSize: [25, 41],
+                            iconAnchor: [12, 41]
+                        })
+                    });
+                }
+                
+                // Intermediate Pickups
+                const pLabel = `P${i}`;
+                const html = `<div style="background-color: #fbbf24; border: 2px solid white; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #78350f; font-size: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.3);">${pLabel}</div>`;
+                
+                return L.marker(wp.latLng, {
+                    icon: L.divIcon({
+                        className: 'custom-pickup-marker',
+                        html: html,
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
+                    })
+                });
+            },
+            addWaypoints: false,
+            draggableWaypoints: false,
+            fitSelectedRoutes: true,
+            show: false
+        }).addTo(map);
+    }
+
+    // --- ACTIONS ---
+    document.getElementById('btn-arrived').onclick = () => {
+        setPhase(2);
+        // Force update location to Pickup to help Passenger App detect arrival
+        updateDriverLoc(PICKUP_LAT, PICKUP_LNG);
+    };
+
+    window.verifyOTP = function(e) {
+        e.preventDefault();
+        const otp = document.getElementById('otp-input').value;
+        if(otp.length !== 4) return alert("Enter 4-digit OTP");
+
+        fetch(URL_VERIFY_OTP, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
+            body: JSON.stringify({ request_id: REQUEST_ID, otp: otp })
+        })
+        .then(r => r.json())
+        .then(d => {
+            if(d.status === 'success') {
+                setPhase(3);
+            } else {
+                alert("Invalid OTP");
+            }
+        });
+    };
+
+    function checkProximity(lat, lng) {
+        if (!DEST_LAT || !DEST_LNG) {
+             document.getElementById('dist-display').innerText = "Navigating...";
+             return;
+        }
+        const dist = getDistance(lat, lng, DEST_LAT, DEST_LNG);
+        document.getElementById('dist-display').innerText = Math.round(dist) + " m away";
+        const btn = document.getElementById('btn-complete-ride');
+        
+        // Debug: Allow completion always for testing? No, keep logic 100m.
+        if (dist < 200) { // Increased to 200m for easier testing
+            btn.disabled = false;
+            btn.style.opacity = 1;
+            btn.style.cursor = 'pointer';
+        }
+    }
+
+    document.getElementById('btn-complete-ride').onclick = () => {
+        fetch(URL_COMPLETE_RIDE, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
+            body: JSON.stringify({ ride_id: RIDE_ID })
+        })
+        .then(r => r.json())
+        .then(d => {
+            if(d.status === 'success') {
+                alert("Ride Completed!");
+                window.location.href = "{% url 'dashboard' %}";
+            }
+        });
+    };
+
+    function getDistance(lat1, lon1, lat2, lon2) {
+        const R = 6371e3;
+        const φ1 = lat1 * Math.PI/180, φ2 = lat2 * Math.PI/180;
+        const Δφ = (lat2-lat1) * Math.PI/180, Δλ = (lon2-lon1) * Math.PI/180;
+        const a = Math.sin(Δφ/2)**2 + Math.cos(φ1)*Math.cos(φ2) * Math.sin(Δλ/2)**2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    // --- START ---
+    initMap();
+    
+    // Check initial status
+    // Check initial status
+    const status = "{{ ride_request.status|default:'PENDING' }}";
+    if(status === 'IN_PROGRESS') setPhase(3);
+    else if(status === 'APPROVED') setPhase(1); // or 2 if arrived? Default 1
+    else setPhase(1);
+</script>
+{% endblock %}

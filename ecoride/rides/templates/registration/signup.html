@@ -1,0 +1,37 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div style="display: flex; justify-content: center; align-items: center; min-height: 80vh; padding: 2rem 0;">
+    <div class="eco-card" style="padding: 3rem; width: 100%; max-width: 480px; text-align: center;">
+        <h2 style="color: var(--text-main); margin-bottom: 0.5rem; font-size: 1.8rem;">Join EcoRide</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 2.5rem;">Start your sustainable journey today.</p>
+        
+        <form method="post" style="text-align: left;">
+            {% csrf_token %}
+            
+            <style>
+                /* Specific adjustments for signup form fields if rendered manually */
+                .helptext { font-size: 0.75rem; color: var(--text-secondary); margin-top: 6px; line-height: 1.4; }
+                ul.errorlist { list-style: none; padding: 0; color: var(--danger); font-size: 0.85rem; margin-top: 5px; }
+            </style>
+
+            {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}
+                <div class="helptext">{{ field.help_text|safe }}</div>
+                {% endif %}
+                {{ field.errors }}
+            </div>
+            {% endfor %}
+
+            <button type="submit" class="btn-primary" style="width: 100%; padding: 14px; font-size: 1rem; margin-top: 1.5rem;">Create Account</button>
+        </form>
+        
+        <p style="margin-top: 2rem; color: var(--text-secondary); font-size: 0.95rem;">
+            Already have an account? <a href="{% url 'login' %}" style="color: var(--primary); text-decoration: none; font-weight: 700;">Sign In</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

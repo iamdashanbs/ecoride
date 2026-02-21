@@ -1,0 +1,150 @@
+{% extends 'rides/base.html' %}
+{% load static %}
+
+{% block extra_head %}
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<style>
+    #map { height: 60vh; width: 100%; border-radius: 12px; z-index: 1; }
+    
+    /* Smooth Marker Movement */
+    .leaflet-marker-icon {
+        transition: all 1s linear; 
+    }
+    
+    .status-badge {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        z-index: 1000;
+        background: rgba(255, 255, 255, 0.95);
+        padding: 8px 16px;
+        border-radius: 50px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        font-weight: bold;
+        color: #064E3B;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0 position-relative">
+    <div id="map"></div>
+    
+    <div class="status-badge">
+        <span id="status-text">Connecting to Pilot...</span>
+    </div>
+    
+    <div class="fixed-bottom p-3" style="margin-bottom: 60px;"> <!-- Margin for navbar if present -->
+        <div class="card shadow-lg border-0 rounded-lg">
+            <div class="card-body">
+                <h5 class="card-title">Ride in Progress</h5>
+                <p class="card-text text-muted">Sit back and relax. Your pilot is navigating.</p>
+                <div class="progress mt-2" style="height: 5px;">
+                    <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const rideId = "{{ ride.id }}";
+        const trackUrl = "{% url 'get_live_location' ride.id %}"; // Uses the newly created URL pattern
+        const redirectUrl = "{% url 'ongoing_ride' %}"; // Redirect to ongoing ride for payment flow
+
+        // Initial Coords (Driver Start)
+        // Default to New Delhi if undefined
+        const startLat = {{ ride.current_lat|default:ride.start_lat|default:28.6139 }};
+        const startLng = {{ ride.current_lng|default:ride.start_lng|default:77.2090 }};
+        
+        // Initialize Map
+        const map = L.map('map', {zoomControl: false}).setView([startLat, startLng], 15);
+        L.control.zoom({ position: 'topright' }).addTo(map);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Custom Car Icon
+        const carIcon = L.icon({
+            iconUrl: 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png', // Generic 3D Car
+            iconSize: [48, 48],
+            iconAnchor: [24, 24],
+            popupAnchor: [0, -10]
+        });
+
+        const carMarker = L.marker([startLat, startLng], {icon: carIcon}).addTo(map);
+        carMarker.bindPopup("Your Pilot").openPopup();
+
+        // Destination Marker
+        const destLat = {{ ride.end_lat|default:0 }};
+        const destLng = {{ ride.end_lng|default:0 }};
+        
+        if (destLat !== 0 && destLng !== 0) {
+            const destIcon = L.icon({
+                iconUrl: 'https://cdn-icons-png.flaticon.com/512/684/684908.png', // Location Pin
+                iconSize: [32, 32],
+                iconAnchor: [16, 32]
+            });
+            L.marker([destLat, destLng], {icon: destIcon}).addTo(map).bindPopup("Destination");
+            
+            // Fit bounds to include both points initially
+            const group = new L.featureGroup([
+                L.marker([startLat, startLng]),
+                L.marker([destLat, destLng])
+            ]);
+            map.fitBounds(group.getBounds().pad(0.2));
+        }
+
+        // Poll every 5 seconds
+        // Using setInterval as requested
+        function updatePosition() {
+            fetch(trackUrl)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) return;
+
+                const lat = parseFloat(data.lat);
+                const lng = parseFloat(data.lng);
+                const status = data.status || data.ride_status; // API returns 'status' as 'tracking'/'destination_reached'
+                
+                // Update Status Text
+                const statusEl = document.getElementById('status-text');
+                if (status === 'destination_reached' || status === 'COMPLETED') {
+                     statusEl.innerText = "Arrived at Destination!";
+                     statusEl.className = "text-success font-weight-bold";
+                } else {
+                     statusEl.innerText = "On Way to Destination";
+                }
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    // Update Marker Position
+                    // Leaflet CSS transition defined in style block handles smooth glide
+                    carMarker.setLatLng([lat, lng]);
+                    
+                    // Optional: Pan map if car goes out of bounds? 
+                    // map.panTo([lat, lng]); 
+                }
+
+                if (status === 'destination_reached' || status === 'COMPLETED') {
+                    // Stop polling
+                    clearInterval(pollInterval);
+                    alert("You have arrived! Proceeding to payment...");
+                    window.location.href = redirectUrl;
+                }
+            })
+            .catch(err => console.error("Tracking Error:", err));
+        }
+
+        const pollInterval = setInterval(updatePosition, 15000);
+        
+        // Initial call
+        updatePosition();
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div class="container" style="max-width: 600px; margin: 0 auto; padding-top: 2rem;">
+    <div class="eco-card" style="padding: 2.5rem;">
+        <h2 style="margin-top: 0; margin-bottom: 2rem; color: var(--text-main);">Edit Profile</h2>
+        
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <div style="width: 100px; height: 100px; background: var(--bg-main); border-radius: 50%; display: flex; align-items: center; justify-content: center; overflow: hidden; margin: 0 auto; border: 2px solid var(--primary);">
+                {% if user.profile_photo %}
+                    <img src="{{ user.profile_photo.url }}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                    <span style="font-size: 2.5rem; color: var(--text-secondary);">{{ user.username|first|upper }}</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            <h3 style="font-size: 1.1rem; margin-bottom: 1rem; color: var(--text-main); border-bottom: 1px solid var(--divider); padding-bottom: 0.5rem;">Account Details</h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.first_name.label }}</label>
+                    {{ form.first_name }}
+                </div>
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.last_name.label }}</label>
+                    {{ form.last_name }}
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                 <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.role.label }}</label>
+                 {{ form.role }}
+                 <small style="color: var(--text-secondary); font-size: 0.8rem;">Switching roles will update your available features immediately.</small>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                 <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.email.label }}</label>
+                 {{ form.email }}
+            </div>
+
+            <h3 style="font-size: 1.1rem; margin-top: 2rem; margin-bottom: 1rem; color: var(--text-main); border-bottom: 1px solid var(--divider); padding-bottom: 0.5rem;">Preferences & Safety</h3>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.gender.label }}</label>
+                    {{ form.gender }}
+                </div>
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.preferred_gender.label }}</label>
+                    {{ form.preferred_gender }}
+                    {% if form.preferred_gender.help_text %}
+                        <small style="color:var(--text-secondary)">{{ form.preferred_gender.help_text }}</small>
+                    {% endif %}
+                </div>
+            </div>
+
+             <div style="margin-bottom: 1.5rem;">
+                 <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.emergency_contact_name.label }}</label>
+                 {{ form.emergency_contact_name }}
+            </div>
+             <div style="margin-bottom: 1.5rem;">
+                 <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.emergency_contact_number.label }}</label>
+                 {{ form.emergency_contact_number }}
+            </div>
+            
+             <div style="margin-bottom: 1.5rem;">
+                 <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">{{ form.profile_photo.label }}</label>
+                 {{ form.profile_photo }}
+            </div>
+
+            <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                <button type="submit" class="btn-primary" style="flex: 1; padding: 12px; border-radius: 12px; cursor: pointer;">Save Changes</button>
+                <a href="{% url 'profile' %}" class="btn-secondary" style="flex: 1; text-align: center; text-decoration: none; padding: 12px; border: 1px solid var(--divider); border-radius: 12px; color: var(--text-main);">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

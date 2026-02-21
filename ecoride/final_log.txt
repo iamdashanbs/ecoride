@@ -1,0 +1,26 @@
+[utf-16] --- Debugging Last Pending Transaction ---
+[utf-16] Found Transaction: TXN_C78F5ABEC0E5
+[utf-16] Amount: 100.00
+[utf-16] User: lekhana
+[utf-16] Timestamp: 2026-02-18 08:48:13.383606+00:00
+[utf-16] 
+[utf-16] Calling PhonePe Status API...
+[utf-16] 
+[utf-16] --- API Response ---
+[utf-16] {
+[utf-16]   "success": true,
+[utf-16]   "code": "PAYMENT_PENDING",
+[utf-16]   "message": "Your payment is in pending state.",
+[utf-16]   "data": {
+[utf-16]     "merchantId": "PGTESTPAYUAT86",
+[utf-16]     "merchantTransactionId": "TXN_C78F5ABEC0E5",
+[utf-16]     "transactionId": "T2602181418147644459005",
+[utf-16]     "amount": 10000,
+[utf-16]     "state": "PENDING",
+[utf-16]     "responseCode": null,
+[utf-16]     "metaInfo": null
+[utf-16]   }
+[utf-16] }
+[utf-16] 
+[utf-16] CONCLUSION: Payment is STILL PENDING at Gateway.
+[utf-16] Action: User needs to wait or retry payment.

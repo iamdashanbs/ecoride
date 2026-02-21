@@ -1,0 +1,80 @@
+<!-- RIDER DASHBOARD -->
+
+<!-- Summary Cards -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; margin-bottom: 3rem;">
+    <div class="eco-card" style="padding: 24px; text-align: center;">
+        <h4 style="color: var(--text-secondary); margin: 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Rides Offered</h4>
+        <div style="font-size: 3rem; color: var(--primary); font-weight: 700; margin-top: 10px;">{{ total_rides_offered }}</div>
+    </div>
+    <div class="eco-card" style="padding: 24px; text-align: center;">
+        <h4 style="color: var(--text-secondary); margin: 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Total Earnings</h4>
+        <div style="font-size: 3rem; color: var(--text-main); font-weight: 700; margin-top: 10px;">₹{{ total_income|default:"0"|floatformat:2 }}</div>
+    </div>
+    <div class="eco-card" style="padding: 24px; text-align: center;">
+        <h4 style="color: var(--text-secondary); margin: 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Rating</h4>
+        <div style="font-size: 3rem; color: #F59E0B; font-weight: 700; margin-top: 10px;">{{ avg_rating }}</div>
+    </div>
+</div>
+
+<!-- ACTIONS CTA -->
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 2rem;">
+
+    <div class="eco-card" style="padding: 30px;">
+        <h3 style="margin-top: 0; color: var(--text-main);">Offer a Ride</h3>
+        <p style="color: var(--text-secondary);">Post a new trip for others to join.</p>
+        <a href="{% url 'add_ride' %}" class="btn-primary" style="width: 100%; box-sizing: border-box; margin-top: 10px;">Offer a Ride</a>
+    </div>
+</div>
+
+<!-- Pending Requests -->
+{% if pending_requests %}
+    <h3 style="color: var(--text-main); margin-bottom: 1.5rem; font-size: 1.5rem; font-weight: 700;">Pending Approvals <a href="{% url 'manage_requests' %}" style="float:right; font-size:0.9rem;" class="btn-primary">View All</a></h3>
+    {% for req in pending_requests %}
+    <div class="eco-card" style="padding: 1.5rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <div style="font-weight: 700; color: var(--text-main); font-size: 1.1rem;">PASSENGER: <span style="color: var(--primary)">{{ req.passenger.username }}</span></div>
+            <div style="font-size: 0.95rem; color: var(--text-secondary); margin-top: 5px;">
+                Ride: {{ req.ride.start_location }} → {{ req.ride.end_location }}<br>
+                Fare: <span style="font-weight: 600; color: var(--text-main);">₹{{ req.offered_price }}</span>
+            </div>
+        </div>
+        <div>
+            <a href="{% url 'approve_ride_request' req.id %}" class="btn-primary" style="background-color: var(--success);">Approve</a>
+        </div>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Recent History -->
+<h3 style="color: var(--text-main); margin-top: 3rem; margin-bottom: 1.5rem; font-size: 1.5rem; font-weight: 700;">Recent Rides</h3>
+<div class="eco-card" style="overflow: hidden;">
+    <table style="width: 100%; border-collapse: collapse;">
+        <thead style="background: #F9FAFB; border-bottom: 1px solid var(--divider);">
+            <tr style="text-align: left;">
+                <th style="padding: 16px 24px; color: var(--text-secondary); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;">Route</th>
+                <th style="padding: 16px 24px; color: var(--text-secondary); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;">Date</th>
+                <th style="padding: 16px 24px; color: var(--text-secondary); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;">Status</th>
+                <th style="padding: 16px 24px; color: var(--text-secondary); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ride in driven_rides|slice:":5" %}
+            <tr style="border-bottom: 1px solid var(--divider);">
+                <td style="padding: 20px 24px; color: var(--text-main); font-weight: 600;">{{ ride.start_location }} <span style="color: var(--text-secondary); margin: 0 5px;">→</span> {{ ride.end_location }}</td>
+                <td style="padding: 20px 24px; color: var(--text-secondary);">{{ ride.departure_time|date:"M d, H:i" }}</td>
+                <td style="padding: 20px 24px;">
+                    <span style="background: {% if ride.status == 'COMPLETED' %}#D1FAE5{% else %}#E5E7EB{% endif %}; color: {% if ride.status == 'COMPLETED' %}#065F46{% else %}#374151{% endif %}; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 700;">
+                        {{ ride.get_status_display }}
+                    </span>
+                </td>
+                <td style="padding: 20px 24px;">
+                    <a href="{% url 'ride_chat' ride.id %}" class="btn-primary" style="padding: 6px 14px; font-size: 0.85rem; background: var(--bg-sidebar);">Chat</a>
+                    {% if ride.status != 'COMPLETED' and ride.status != 'CANCELLED' %}
+                        <a href="{% url 'complete_ride' ride.id %}" class="btn-primary" style="padding: 6px 14px; font-size: 0.85rem; background-color: var(--success); margin-left: 8px;">Complete</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,98 @@
+{% extends 'rides/base.html' %}
+
+{% block extra_head %}
+<style>
+    .leaderboard-container {
+        max-width: 800px;
+        margin: 3rem auto;
+    }
+
+    .holo-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1rem;
+    }
+
+    .holo-table th {
+        text-align: left;
+        padding: 15px;
+        color: var(--neon-cyan);
+        font-family: 'Orbitron';
+        border-bottom: 2px solid var(--neon-cyan);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .holo-table td {
+        padding: 15px;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+        font-family: 'Rajdhani';
+        font-size: 1.2rem;
+    }
+
+    .rank-1 {
+        color: #FFD700; /* Gold */
+        text-shadow: 0 0 10px #FFD700;
+        font-weight: bold;
+    }
+    .rank-2 {
+        color: #C0C0C0; /* Silver */
+        text-shadow: 0 0 8px #C0C0C0;
+        font-weight: bold;
+    }
+    .rank-3 {
+        color: #CD7F32; /* Bronze */
+        text-shadow: 0 0 8px #CD7F32;
+        font-weight: bold;
+    }
+
+    .tr-row:hover {
+        background: rgba(0, 243, 255, 0.05);
+    }
+
+    .points-cell {
+        font-family: 'Orbitron';
+        text-align: right;
+    }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="glass-card leaderboard-container zero-gravity">
+    <div style="padding: 2rem; text-align: center;">
+        <h1 style="color: var(--neon-purple); text-shadow: 0 0 15px var(--neon-purple); margin-bottom: 0.5rem;">HALL OF FAME</h1>
+        <p style="color: #888; margin-top:0;">TOP RANKED PILOTS</p>
+
+        <table class="holo-table">
+            <thead>
+                <tr>
+                    <th width="10%">RANK</th>
+                    <th>PILOT</th>
+                    <th style="text-align:right">POINTS</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pilot in top_users %}
+                <tr class="tr-row">
+                    <td>
+                        {% if forloop.counter == 1 %}<span class="rank-1">#1 👑</span>
+                        {% elif forloop.counter == 2 %}<span class="rank-2">#2</span>
+                        {% elif forloop.counter == 3 %}<span class="rank-3">#3</span>
+                        {% else %}<span style="color:#555">#{{ forloop.counter }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ pilot.username }}
+                        {% if pilot.role == 'RIDER' %}
+                            <span style="font-size:0.7rem; border:1px solid var(--neon-purple); color:var(--neon-purple); padding:2px 5px; border-radius:4px; margin-left:10px;">DRIVER</span>
+                        {% endif %}
+                    </td>
+                    <td class="points-cell" style="color: var(--neon-cyan)">{{ pilot.points }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

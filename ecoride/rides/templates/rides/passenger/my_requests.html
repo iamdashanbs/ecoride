@@ -1,0 +1,50 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div style="max-width: 900px; margin: 0 auto; padding-bottom: 4rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h2 style="font-size: 1.8rem; color: var(--text-main); font-weight: 700;">My Ride Requests</h2>
+        <a href="{% url 'search_rides' %}" class="btn-primary">Find a New Ride</a>
+    </div>
+
+
+
+    {% if ride_requests %}
+    <h3 style="font-size: 1.5rem; color: var(--text-main); margin-bottom: 1rem;">Requests to Join Rides</h3>
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        {% for req in ride_requests %}
+        <div class="eco-card" style="padding: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                    {{ req.ride.start_location }} <span style="color: var(--text-secondary); margin: 0 5px;">→</span> {{ req.ride.end_location }}
+                </div>
+                <div style="color: var(--text-secondary); font-size: 0.95rem; display: flex; gap: 15px; align-items: center;">
+                    <span style="background: #F3F4F6; padding: 4px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem;">
+                        {{ req.ride.departure_time|date:"M d, H:i" }}
+                    </span>
+                    <span style="background: {% if req.status == 'APPROVED' %}#ECFDF5{% elif req.status == 'REJECTED' %}#FEE2E2{% else %}#FEF3C7{% endif %}; color: {% if req.status == 'APPROVED' %}var(--success){% elif req.status == 'REJECTED' %}var(--danger){% else %}#D97706{% endif %}; padding: 4px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem;">
+                        {{ req.get_status_display }}
+                    </span>
+                    <span style="font-size: 0.8rem;">Seats Needed: {{ req.seats_needed }}</span>
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                {% if req.status == 'PENDING' %}
+                <a href="{% url 'edit_request' req.id %}" style="padding: 8px 16px; background: #F3F4F6; color: var(--text-main); border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.9rem;">Edit</a>
+                <a href="{% url 'delete_request' req.id %}" style="padding: 8px 16px; background: #FEE2E2; color: var(--danger); border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.9rem;">Cancel Request</a>
+                {% elif req.status == 'APPROVED' or req.status == 'IN_PROGRESS' %}
+                <a href="{% url 'ongoing_ride' %}" style="padding: 8px 16px; background: var(--primary); color: white; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.9rem;">Track Ride</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+        </div>
+    {% else %}
+        <div class="eco-card" style="text-align: center; padding: 4rem; color: var(--text-secondary);">
+            <p>You haven't requested any rides yet.</p>
+            <a href="{% url 'search_rides' %}" class="btn-primary" style="margin-top: 1rem;">Find a Ride</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

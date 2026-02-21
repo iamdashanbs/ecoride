@@ -1,0 +1,358 @@
+{% extends 'rides/base.html' %}
+
+{% block extra_head %}
+<!-- Reusing styles from add_ride -->
+<style>
+    .request-grid {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 2rem;
+        height: calc(100vh - 140px);
+    }
+    .form-panel {
+        padding: 2rem;
+        background: var(--bg-card);
+        border-radius: var(--radius-main);
+        box-shadow: var(--shadow-card);
+        border: 1px solid rgba(0,0,0,0.02);
+        overflow-y: auto;
+        height: 100%;
+        box-sizing: border-box;
+    }
+    .map-panel {
+        height: 100%;
+        width: 100%;
+        border-radius: var(--radius-main);
+        overflow: hidden;
+        border: 1px solid rgba(0,0,0,0.02);
+        box-shadow: var(--shadow-card);
+    }
+    .input-group {
+        margin-bottom: 1.5rem;
+        position: relative;
+    }
+    .autocomplete-items {
+        position: absolute;
+        border: 1px solid var(--divider);
+        border-radius: 0 0 12px 12px;
+        z-index: 9999;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        max-height: 200px;
+        overflow-y: auto;
+    }
+    .autocomplete-items div {
+        padding: 12px 16px;
+        cursor: pointer;
+        border-bottom: 1px solid var(--divider);
+        color: var(--text-main);
+        font-size: 0.95rem;
+    }
+    .autocomplete-items div:hover {
+        background-color: #F9FAFB;
+        color: var(--primary);
+    }
+
+    @media (max-width: 900px) {
+        .request-grid {
+            grid-template-columns: 1fr;
+            height: auto;
+        }
+        .map-panel {
+            height: 400px;
+            margin-top: 2rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="request-grid">
+    <div class="form-panel">
+        <h2 style="color: var(--text-main); margin-top: 0; margin-bottom: 0.5rem; font-size: 1.5rem;">Edit Request</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 2rem; font-size: 0.9rem;">Update your travel details</p>
+        
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="input-group relative">
+                <label>From</label>
+                {{ form.source }}
+                <button type="button" id="use-current-location" style="position: absolute; right: 10px; top: 35px; background: none; border: none; cursor: pointer; font-size: 1.2rem;" title="Use Current Location">📍</button>
+                <div id="start-list" class="autocomplete-items"></div>
+            </div>
+
+            <div class="input-group relative">
+                <label>To</label>
+                {{ form.destination }}
+                <div id="end-list" class="autocomplete-items"></div>
+            </div>
+
+            <div class="row" style="display: flex; gap: 15px;">
+                <div class="input-group" style="flex: 2;">
+                    <label>When?</label>
+                    {{ form.date_time }}
+                </div>
+                <div class="input-group" style="flex: 1;">
+                    <label>Seats</label>
+                    {{ form.seats_needed }}
+                </div>
+            </div>
+
+            <div id="cost-display" style="margin-top: 1rem; padding: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; color: #166534; display: none;">
+                <strong>Estimated Cost: </strong> <span id="estimated-cost-value">--</span>
+                <br>
+                <small id="distance-value" style="color: #15803d;"></small>
+            </div>
+            
+            {{ form.estimated_cost }}
+
+            <div style="display: flex; gap: 10px; margin-top: 1rem;">
+                <button type="submit" class="btn-primary" style="flex: 1; padding: 16px; font-size: 1rem;">Save Changes</button>
+                <a href="{% url 'my_requests' %}" style="display: flex; align-items: center; justify-content: center; padding: 16px; border-radius: 12px; border: 1px solid var(--divider); color: var(--text-main); text-decoration: none; font-weight: 600;">Cancel</a>
+            </div>
+            
+        </form>
+    </div>
+
+    <div id="map" class="map-panel"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Map setup
+    var map = L.map('map').setView([12.9716, 77.5946], 12); 
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        maxZoom: 19
+    }).addTo(map);
+
+    var startMarker = null;
+    var endMarker = null;
+    var routeControl = null;
+
+    var greenIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    var redIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    // Inputs (Passenger Form uses 'source' and 'destination')
+    const startInput = document.querySelector('input[name="source"]');
+    const endInput = document.querySelector('input[name="destination"]');
+    const startList = document.getElementById('start-list');
+    const endList = document.getElementById('end-list');
+
+    // Debounce
+    function debounce(func, timeout = 300){
+        let timer;
+        return function(...args) {
+            const context = this;
+            clearTimeout(timer);
+            timer = setTimeout(() => { func.apply(context, args); }, timeout);
+        };
+    }
+
+    // Geocoding - OpenCage API
+    const OPENCAGE_API_KEY = '{{ OPENCAGE_API_KEY|default:"YOUR_OPENCAGE_API_KEY" }}';
+    
+    async function fetchLocations(query) {
+        if (query.length < 3) return [];
+        try {
+            const response = await fetch(`https://api.opencagedata.com/geocode/v1/json?q=${encodeURIComponent(query)}&key=${OPENCAGE_API_KEY}&countrycode=in&limit=5`);
+            const data = await response.json();
+            return data.results || [];
+        } catch (error) { return []; }
+    }
+
+    async function reverseGeocode(lat, lng, inputElement) {
+        try {
+            const response = await fetch(`https://api.opencagedata.com/geocode/v1/json?q=${lat}+${lng}&key=${OPENCAGE_API_KEY}`);
+            const data = await response.json();
+            if(data.results && data.results.length > 0 && inputElement) {
+                inputElement.value = data.results[0].formatted;
+            }
+        } catch (error) { console.error(error); }
+    }
+
+    // Handle Input
+    async function handleInput(inputElement, listElement, isStart) {
+        inputElement.addEventListener('input', debounce(async function() {
+            const query = this.value;
+            listElement.innerHTML = '';
+            if (query.length < 3) return;
+
+            const results = await fetchLocations(query);
+            
+            results.forEach(place => {
+                const item = document.createElement('div');
+                const displayName = place.formatted || 'Unknown location';
+                const shortName = displayName.split(',')[0];
+                item.innerHTML = `<strong>${shortName}</strong><br><small>${displayName}</small>`;
+                item.addEventListener('click', function() {
+                    inputElement.value = displayName;
+                    listElement.innerHTML = '';
+                    
+                    const latlng = [parseFloat(place.geometry.lat), parseFloat(place.geometry.lng)];
+                    
+                    if (isStart) {
+                        if (startMarker) map.removeLayer(startMarker);
+                        startMarker = L.marker(latlng, {icon: greenIcon}).addTo(map);
+                    } else {
+                        if (endMarker) map.removeLayer(endMarker);
+                        endMarker = L.marker(latlng, {icon: redIcon}).addTo(map);
+                    }
+                    
+                    map.setView(latlng, 14);
+                    calculateAndDrawRoute();
+                });
+                listElement.appendChild(item);
+            });
+        }));
+        
+        document.addEventListener('click', function(e) {
+            if (e.target !== inputElement) listElement.innerHTML = '';
+        });
+    }
+
+    handleInput(startInput, startList, true);
+    handleInput(endInput, endList, false);
+
+    // Map Click
+    map.on('click', function(e) {
+        if (!startMarker) {
+            startMarker = L.marker(e.latlng, {icon: greenIcon}).addTo(map);
+            reverseGeocode(e.latlng.lat, e.latlng.lng, startInput);
+        } else if (!endMarker) {
+            endMarker = L.marker(e.latlng, {icon: redIcon}).addTo(map);
+            reverseGeocode(e.latlng.lat, e.latlng.lng, endInput);
+            calculateAndDrawRoute();
+        } else {
+            map.removeLayer(startMarker);
+            map.removeLayer(endMarker);
+            if (routeControl) map.removeControl(routeControl);
+            routeControl = null;
+            startMarker = L.marker(e.latlng, {icon: greenIcon}).addTo(map);
+            endMarker = null;
+            reverseGeocode(e.latlng.lat, e.latlng.lng, startInput);
+            endInput.value = '';
+        }
+    });
+
+
+    function calculateAndDrawRoute() {
+        if (!startMarker || !endMarker) return;
+        if (routeControl) map.removeControl(routeControl);
+        
+        var rc = L.Routing.control({
+            waypoints: [
+                L.latLng(startMarker.getLatLng()),
+                L.latLng(endMarker.getLatLng())
+            ],
+            lineOptions: { styles: [{color: '#10B981', opacity: 0.8, weight: 6}] },
+            createMarker: function() { return null; },
+            show: false,
+            addWaypoints: false
+        }).addTo(map);
+
+        rc.on('routesfound', function(e) {
+            var routes = e.routes;
+            var summary = routes[0].summary;
+            var distanceKm = (summary.totalDistance / 1000).toFixed(1);
+            
+            // Cost calculation: Base 40 + (12 * Distance)
+            var cost = Math.round(40 + (parseFloat(distanceKm) * 12));
+            
+            const display = document.getElementById('cost-display');
+            display.style.display = 'block';
+            document.getElementById('estimated-cost-value').innerText = '₹' + cost;
+            document.getElementById('distance-value').innerText = `Distance: ${distanceKm} km`;
+            
+            const costInput = document.querySelector('input[name="estimated_cost"]');
+            if(costInput) costInput.value = cost;
+        });
+        
+        routeControl = rc;
+    }
+    
+    // Auto-complete off
+    document.querySelectorAll('input, select').forEach(el => {
+        el.setAttribute('autocomplete', 'off');
+    });
+
+    // Current Location
+    const locationBtn = document.getElementById('use-current-location');
+    if(locationBtn){
+        locationBtn.addEventListener('click', () => {
+            if (navigator.geolocation) {
+                locationBtn.innerHTML = '⌛';
+                navigator.geolocation.getCurrentPosition(position => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    const latlng = [lat, lng];
+                    
+                    if (startMarker) map.removeLayer(startMarker);
+                    startMarker = L.marker(latlng, {icon: greenIcon}).addTo(map);
+                    map.setView(latlng, 14);
+                    reverseGeocode(lat, lng, startInput);
+                    if (endMarker) calculateAndDrawRoute();
+                    locationBtn.innerHTML = '📍';
+                });
+            } else {
+                alert("Geolocation not supported.");
+            }
+        });
+    }
+
+    // Initialize map if inputs have values (Edit Mode or Form Error)
+    async function initMapFromInputs() {
+        const startVal = startInput.value;
+        const endVal = endInput.value;
+
+        if(startVal) {
+            const results = await fetchLocations(startVal);
+            if(results && results.length > 0) {
+                 const place = results[0];
+                 const latlng = [parseFloat(place.geometry.lat), parseFloat(place.geometry.lng)];
+                 if (startMarker) map.removeLayer(startMarker);
+                 startMarker = L.marker(latlng, {icon: greenIcon}).addTo(map);
+            }
+        }
+        
+        if(endVal) {
+            const results = await fetchLocations(endVal);
+            if(results && results.length > 0) {
+                 const place = results[0];
+                 const latlng = [parseFloat(place.geometry.lat), parseFloat(place.geometry.lng)];
+                 if (endMarker) map.removeLayer(endMarker);
+                 endMarker = L.marker(latlng, {icon: redIcon}).addTo(map);
+            }
+        }
+        
+        if(startMarker && endMarker) {
+             var group = new L.featureGroup([startMarker, endMarker]);
+             map.fitBounds(group.getBounds().pad(0.1));
+             calculateAndDrawRoute();
+        } else if (startMarker) {
+            map.setView(startMarker.getLatLng(), 14);
+        }
+    }
+
+    // Run initialization
+    initMapFromInputs();
+</script>
+{% endblock %}

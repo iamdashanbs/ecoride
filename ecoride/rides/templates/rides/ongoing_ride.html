@@ -1,0 +1,935 @@
+{% extends 'rides/base.html' %}
+
+{% block extra_head %}
+<style>
+    .map-container {
+        height: 60vh;
+        width: 100%;
+        border-radius: var(--radius-main);
+        overflow: hidden;
+        margin-bottom: 2rem;
+        box-shadow: var(--shadow-card);
+        border: 1px solid rgba(0,0,0,0.05);
+    }
+    
+    .ride-info-card {
+        padding: 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+    }
+    
+    .status-badge {
+        background: #D1FAE5; 
+        color: #065F46; 
+        padding: 6px 14px; 
+        border-radius: 20px; 
+        font-size: 0.9rem; 
+        font-weight: 700; 
+        text-transform: uppercase;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    
+    .pulse-dot {
+        width: 8px;
+        height: 8px;
+        background: #059669;
+        border-radius: 50%;
+        animation: pulse 1.5s infinite;
+    }
+    
+    @keyframes pulse {
+        0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.7); }
+        70% { box-shadow: 0 0 0 6px rgba(5, 150, 105, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
+    }
+
+    /* STEPPER STYLES */
+    .stepper-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+        background: white;
+        padding: 1rem 2rem;
+        border-radius: var(--radius-main);
+        box-shadow: var(--shadow-sm);
+    }
+    
+    .step-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        position: relative;
+        z-index: 2;
+    }
+    
+    .step-circle {
+        width: 35px;
+        height: 35px;
+        border-radius: 50%;
+        background: white;
+        border: 2px solid var(--divider);
+        color: var(--text-secondary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.9rem;
+        transition: all 0.3s ease;
+    }
+    
+    .step-label {
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .step-line {
+        flex: 1;
+        height: 2px;
+        background: var(--divider);
+        margin: 0 10px;
+        position: relative;
+        top: -14px;
+        z-index: 1;
+    }
+    
+    /* Active State */
+    .step-item.active .step-circle {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: white;
+        box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+    }
+    .step-item.active .step-label {
+        color: var(--primary);
+        font-weight: 700;
+    }
+    
+    /* Completed State (Previous steps) */
+    .step-item.completed .step-circle {
+        background: #D1FAE5;
+        border-color: #059669;
+        color: #059669;
+    }
+
+    /* PAYMENT MODAL STYLES */
+    .payment-card {
+        border: 2px solid var(--divider);
+        padding: 1.5rem;
+        border-radius: 16px;
+        background: white;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+    }
+    
+    .payment-card:hover {
+        border-color: var(--primary);
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+    
+    .payment-card.selected {
+        border-color: var(--primary);
+        background: #EFF6FF; /* check var */
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+    
+    .payment-card.selected::after {
+        content: '✓';
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: var(--primary);
+        color: white;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: bold;
+    }
+
+    .payment-icon {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+        color: var(--text-secondary);
+        transition: color 0.3s;
+    }
+    
+    .payment-card.selected .payment-icon {
+        color: var(--primary);
+    }
+
+    .fare-amount {
+        font-size: 2.5rem;
+        font-weight: 800;
+        color: var(--text-main);
+        letter-spacing: -1px;
+    }
+
+    .balance-tag {
+        font-size: 0.8rem; 
+        background: #DEF7EC; 
+        color: #03543F; 
+        padding: 2px 8px; 
+        border-radius: 12px;
+        font-weight: 600;
+        margin-top: 4px;
+        display: inline-block;
+    }
+    
+    /* Rating Stars Animation */
+    .rating-stars label {
+        transition: transform 0.2s;
+    }
+    .rating-stars label:hover {
+        transform: scale(1.2);
+    }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1200px; margin: 0 auto;">
+    
+    <!-- Header with Stepper -->
+    <div style="margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <h2 class="page-title" style="margin: 0;">Current Journey</h2>
+            <div class="status-badge" id="main-status-badge">
+                <div class="pulse-dot"></div>
+                <span id="status-text">CONNECTING...</span>
+            </div>
+        </div>
+
+        <!-- Stepper -->
+        <div class="stepper-container">
+            <div class="step-item active" id="step-1">
+                <div class="step-circle">1</div>
+                <div class="step-label">Accepted</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step-item" id="step-2">
+                <div class="step-circle">2</div>
+                <div class="step-label">Arrived</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step-item" id="step-3">
+                <div class="step-circle">3</div>
+                <div class="step-label">Transit</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step-item" id="step-4">
+                <div class="step-circle">4</div>
+                <div class="step-label">Complete</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map Section (Always Visible) -->
+    <div id="map" class="map-container"></div>
+
+    <!-- DYNAMIC CONTENT SECTIONS -->
+    
+    <!-- STEP 1: ACCEPTED / APPROACHING -->
+    <div id="view-step-1" class="eco-card ride-info-card step-view">
+        <div style="text-align: center; margin-bottom: 1.5rem;">
+            <h3 style="color: var(--text-main); font-size: 1.5rem;">Pilot is on the way!</h3>
+            <p style="color: var(--text-secondary);">Your pilot <strong>{{ ride.driver.username }}</strong> is driving to the pickup point.</p>
+        </div>
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--divider); padding-top: 1.5rem;">
+             <div>
+                <div style="font-size: 1.1rem; font-weight: 700; color: var(--text-main);">{{ ride.vehicle_type }}</div>
+                <div style="color: var(--text-secondary);">{{ ride.vehicle_number }}</div>
+             </div>
+             <div style="text-align: right;">
+                 <div style="font-weight: 600; color: var(--primary);">ETA: <span id="eta-display">Calculating...</span></div>
+                 {% if current_ride_request and current_ride_request.status == 'APPROVED' %}
+                    <div style="margin-top: 5px; font-weight: 700; color: var(--text-main); font-size: 0.9rem;">
+                        OTP: <span style="font-family: 'Courier New', monospace; background: #D1FAE5; padding: 2px 6px; border-radius: 4px; letter-spacing: 1px;">{{ current_ride_request.otp }}</span>
+                    </div>
+                 {% endif %}
+             </div>
+        </div>
+        
+        <div style="margin-top: 1.5rem; display: flex; gap: 10px; justify-content: center;">
+             <a href="{% url 'ride_chat' ride.id %}" class="btn-primary" style="background: var(--bg-sidebar);">Chat with Pilot</a>
+             <button onclick="openCancelModal()" class="btn-primary" style="background: #EF4444;">Cancel Ride</button>
+        </div>
+    </div>
+
+    <!-- STEP 2: ARRIVED / OTP -->
+    <div id="view-step-2" class="eco-card ride-info-card step-view" style="display: none;">
+        <div style="text-align: center;">
+            <div style="width: 60px; height: 60px; background: #D1FAE5; color: #059669; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 1.5rem;">
+                <i class="fas fa-map-marker-alt"></i>
+            </div>
+            <h3 style="color: var(--text-main); font-size: 1.8rem; margin-bottom: 0.5rem;">Pilot has Arrived!</h3>
+            <p style="color: var(--text-secondary); margin-bottom: 2rem;">Please share this OTP with <strong>{{ ride.driver.username }}</strong> to start the ride.</p>
+            
+            {% if current_ride_request and current_ride_request.otp %}
+                <div style="background: #F3F4F6; padding: 1.5rem; border-radius: 12px; display: inline-block; margin-bottom: 2rem;">
+                    <div style="font-size: 3rem; font-weight: 800; color: var(--text-main); letter-spacing: 10px; font-family: 'Courier New', monospace;">
+                        {{ current_ride_request.otp }}
+                    </div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Start Code</div>
+                </div>
+            {% else %}
+                <!-- Fallback to loop if needed, but current_ride_request should be set -->
+                {% for p in passengers %}
+                    {% if p.passenger == user %}
+                        <div style="background: #F3F4F6; padding: 1.5rem; border-radius: 12px; display: inline-block; margin-bottom: 2rem;">
+                            <div style="font-size: 3rem; font-weight: 800; color: var(--text-main); letter-spacing: 10px; font-family: 'Courier New', monospace;">
+                                {{ p.otp }}
+                            </div>
+                            <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Start Code</div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+            
+            <div style="display: flex; gap: 10px; justify-content: center;">
+                <a href="{% url 'ride_chat' ride.id %}" class="btn-primary" style="background: var(--bg-sidebar);">Chat</a>
+                 <button onclick="openCancelModal()" class="btn-primary" style="background: #EF4444;">Cancel Ride</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- STEP 3: IN TRANSIT -->
+    <div id="view-step-3" class="eco-card ride-info-card step-view" style="display: none;">
+         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <h3 style="color: var(--text-main); margin-top: 0;">On the way to Destination</h3>
+                <div style="font-size: 1.2rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.5rem;">
+                    {{ ride.end_location }}
+                </div>
+                <p style="color: var(--text-secondary);">Sit back and relax. You can track the live progress below.</p>
+                
+                <!-- OTP Display (persistent) -->
+                {% if current_ride_request and current_ride_request.otp %}
+                <div style="margin-top: 1rem; padding: 12px; background: #F9FAFB; border-radius: 8px; display: inline-block;">
+                    <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Your OTP</div>
+                    <div style="font-size: 1.5rem; font-weight: 800; color: var(--text-main); letter-spacing: 6px; font-family: 'Courier New', monospace;">
+                        {{ current_ride_request.otp }}
+                    </div>
+                </div>
+                {% else %}
+                    {% for p in passengers %}
+                        {% if p.passenger == user %}
+                            <div style="margin-top: 1rem; padding: 12px; background: #F9FAFB; border-radius: 8px; display: inline-block;">
+                                <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Your OTP</div>
+                                <div style="font-size: 1.5rem; font-weight: 800; color: var(--text-main); letter-spacing: 6px; font-family: 'Courier New', monospace;">
+                                    {{ p.otp }}
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            </div>
+             <div class="status-badge" style="background: #DEF7EC; color: #03543F;">
+                <div class="pulse-dot"></div> IN TRANSIT
+            </div>
+         </div>
+         
+         <div style="margin-top: 2rem; border-top: 1px solid var(--divider); padding-top: 1.5rem; display: flex; gap: 15px;">
+             {% if ride.share_token %}
+                <a href="{% url 'public_track_ride' ride.share_token %}" target="_blank" class="btn-primary" style="background: #3B82F6; flex: 1; justify-content: center;">
+                   <i class="fas fa-share-alt" style="margin-right: 8px;"></i> Share Trip Status
+                </a>
+             {% endif %}
+             <button id="sosButton" class="btn-primary" style="background: #DC2626; flex: 1; justify-content: center;">
+                Is everything okay? (SOS)
+             </button>
+         </div>
+         <div style="margin-top: 1rem; text-align: center;">
+            <button onclick="openCancelModal()" style="background: none; border: none; color: #EF4444; font-weight: 600; cursor: pointer; text-decoration: underline;">Cancel Ride / Abort</button>
+         </div>
+    </div>
+
+    <!-- STEP 4: COMPLETE (Handled via Modal usually, but we can show a summary card here too) -->
+    <div id="view-step-4" class="eco-card ride-info-card step-view" style="display: none;">
+        <div style="text-align: center; padding: 2rem;">
+            <h3 style="color: var(--text-main);">You have arrived!</h3>
+            <p style="color: var(--text-secondary);">We hope you had a pleasant journey. Please complete the payment.</p>
+            
+            {% if is_driver %}
+                 <a href="{% url 'ride_completion' ride.id %}" class="btn-primary" style="margin-top: 1rem; display: inline-block; text-decoration: none;">Rate Passengers</a>
+            {% else %}
+                 <a href="{% url 'ride_completion' ride.id %}" class="btn-primary" style="margin-top: 1rem; display: inline-block; text-decoration: none;">Proceed to Payment</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- DRIVER VIEW -->
+
+
+    <!-- MODALS (OTP Modal not needed for passenger, Cancel Modal needed) -->
+    <!-- CANCEL MODAL -->
+    <div id="cancelModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(4px); z-index: 1000; justify-content: center; align-items: center;">
+        <div class="eco-card" style="width: 400px; padding: 2.5rem; position: relative;">
+            <span onclick="document.getElementById('cancelModal').style.display='none'" style="position: absolute; top: 20px; right: 25px; cursor: pointer; font-size: 1.5rem; color: var(--text-secondary);">×</span>
+            
+            <h3 style="color: var(--text-main); margin-top: 0; font-size: 1.5rem; text-align: center;">Cancel Ride</h3>
+            <p style="color: var(--text-secondary); margin-bottom: 2rem; text-align: center;">Please select a reason for cancellation.</p>
+            
+            <form id="cancelForm" method="POST" action="">
+                {% csrf_token %}
+                <div style="margin-bottom: 2rem;">
+                    <select name="reason" class="form-control" style="width: 100%; padding: 12px; border-radius: 8px;" required>
+                        <option value="" disabled selected>Select Reason</option>
+                        <option value="Emergency">Emergency</option>
+                        <option value="Change of Plans">Change of Plans</option>
+                        <option value="Vehicle Issue">Vehicle Issue</option>
+                        <option value="Health Issue">Health Issue</option>
+                        <option value="Found Another option">Found Another Option</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div style="margin-bottom: 1rem; color: #EF4444; font-size: 0.9rem; text-align: center;">
+                    <strong>Note:</strong> Refunds will be processed automatically if applicable.
+                </div>
+                
+                <button type="submit" class="btn-primary" style="width: 100%; padding: 14px; background: #EF4444;">Confirm Cancellation</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Hidden SOS Button for script reference if needed outside step 3 -->
+    <!-- (We placed a visible SOS in Step 3, ensure ID is unique or handled) -->
+    
+    <!-- Payment & Review Modal -->
+    {% if show_payment_modal %}
+    <div style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(8px);">
+        <div class="eco-card" style="width: 100%; max-width: 550px; padding: 0; overflow: hidden; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);">
+            
+            <!-- Header Section -->
+            <div style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); padding: 2rem 2.5rem; text-align: center; color: white;">
+                <div style="width: 60px; height: 60px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 2rem; backdrop-filter: blur(4px);">
+                    🎉
+                </div>
+                <h2 style="font-size: 1.75rem; margin: 0 0 0.5rem; font-weight: 800; letter-spacing: -0.5px;">Journey Complete!</h2>
+                <div style="opacity: 0.9;">You've reached your destination.</div>
+            </div>
+
+            <div style="padding: 2.5rem;">
+                <form method="POST" action="{% url 'confirm_payment' ride_request_id %}">
+                    {% csrf_token %}
+                    
+                    <!-- Fare Display -->
+                    <div style="text-align: center; margin-bottom: 2rem;">
+                        <div style="text-transform: uppercase; color: var(--text-secondary); font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; margin-bottom: 0.5rem;">Total Fare</div>
+                        <div class="fare-amount">₹{{ total_fare|floatformat:2 }}</div>
+                    </div>
+
+                    <!-- Payment Method Selection -->
+                    <div style="margin-bottom: 2rem;">
+                         <label style="display: block; margin-bottom: 1rem; font-weight: 700; color: var(--text-main);">Select Payment Method</label>
+                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <!-- Wallet Option -->
+                            <label style="cursor: pointer;">
+                                <input type="radio" name="payment_method" value="WALLET" checked style="display: none;" onchange="updatePaymentStyle(this)">
+                                <div class="payment-card selected">
+                                    <div class="payment-icon"><i class="fas fa-wallet"></i></div>
+                                    <div style="font-weight: 700; color: var(--text-main);">EcoWallet</div>
+                                    <div class="balance-tag">
+                                        Bal: ₹{{ user.wallet.balance|floatformat:0 }}
+                                    </div>
+                                </div>
+                            </label>
+                            
+                            <!-- Cash Option -->
+                            <label style="cursor: pointer;">
+                                <input type="radio" name="payment_method" value="CASH" style="display: none;" onchange="updatePaymentStyle(this)">
+                                <div class="payment-card">
+                                    <div class="payment-icon"><i class="fas fa-money-bill-wave"></i></div>
+                                    <div style="font-weight: 700; color: var(--text-main);">Cash</div>
+                                    <div style="font-size: 0.8rem; color: var(--text-secondary);">Pay Driver</div>
+                                </div>
+                            </label>
+                         </div>
+                    </div>
+
+                    <!-- Rating Section -->
+                    <div style="margin-bottom: 2rem; text-align: center; background: #F9FAFB; padding: 1.5rem; border-radius: 12px;">
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 700; color: var(--text-main); font-size: 0.95rem;">Rate your Pilot</label>
+                        <div class="rating-stars" style="display: flex; justify-content: center; gap: 8px; flex-direction: row-reverse;">
+                            <input type="radio" name="rating" value="5" id="star5" style="display: none;"><label for="star5" style="font-size: 2.2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                            <input type="radio" name="rating" value="4" id="star4" style="display: none;"><label for="star4" style="font-size: 2.2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                            <input type="radio" name="rating" value="3" id="star3" style="display: none;"><label for="star3" style="font-size: 2.2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                            <input type="radio" name="rating" value="2" id="star2" style="display: none;"><label for="star2" style="font-size: 2.2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                            <input type="radio" name="rating" value="1" id="star1" style="display: none;"><label for="star1" style="font-size: 2.2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                        </div>
+                    </div>
+
+                    <!-- Review (Optional) -->
+                    <div style="margin-bottom: 1.5rem;">
+                         <input type="text" name="comment" class="eco-input" placeholder="Leave a note? (Optional)" style="width: 100%; border: 1px solid var(--divider);">
+                    </div>
+
+                    <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; background: var(--text-main); font-size: 1.1rem; padding: 1rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
+                        Pay Securely & Finish
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        @keyframes slideUp {
+            from { transform: translateY(100px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .rating-stars input:checked ~ label,
+        .rating-stars label:hover,
+        .rating-stars label:hover ~ label {
+            color: #F59E0B !important;
+        }
+    </style>
+    <script>
+        function updatePaymentStyle(radio) {
+            document.querySelectorAll('.payment-card').forEach(el => {
+                el.classList.remove('selected');
+                el.querySelector('.payment-icon').style.color = 'var(--text-secondary)';
+            });
+            const card = radio.nextElementSibling;
+            card.classList.add('selected');
+            card.querySelector('.payment-icon').style.color = 'var(--primary)';
+        }
+    </script>
+    {% endif %}
+
+    <script>
+        function openCancelModal() {
+        document.getElementById('cancelModal').style.display = 'flex';
+        var form = document.getElementById('cancelForm');
+        
+        // Use Django template variables to set the action
+        var cancelUrl = "";
+        {% if is_driver %}
+            cancelUrl = "{% url 'cancel_ride' ride.id %}";
+        {% else %}
+            {% if ride_request_id %}
+                cancelUrl = "{% url 'cancel_passenger_ride' ride_request_id %}";
+            {% else %}
+                console.error("Ride Request ID missing for cancellation");
+                cancelUrl = "#"; // Fallback
+            {% endif %}
+        {% endif %}
+        
+        form.action = cancelUrl;
+    }
+    </script>
+</div>
+{% endblock %}
+
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // --- Context Variables ---
+        const RIDE_ID = "{{ ride.id }}";
+        
+        // Coordinates (Fallback to Bangalore center if missing)
+        // Coordinates (Mutable for fallback)
+        let PICKUP_LAT = parseFloat("{{ current_ride_request.pickup_lat|default:ride.start_lat|default:'12.9716' }}");
+        let PICKUP_LNG = parseFloat("{{ current_ride_request.pickup_lng|default:ride.start_lng|default:'77.5946' }}");
+        let DEST_LAT = parseFloat("{{ ride.end_lat|default:'12.9716' }}");
+        let DEST_LNG = parseFloat("{{ ride.end_lng|default:'77.5946' }}");
+    
+        // Map State
+        let map = null;
+        let routeControl = null;
+        let vehicleMarker = null;
+        let trackingInterval = null;
+        
+        // --- 1. Initialize Map ---
+        function initMap() {
+            map = L.map('map').setView([PICKUP_LAT, PICKUP_LNG], 13);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+                maxZoom: 19
+            }).addTo(map);
+    
+            // Pickup Marker
+            const startIcon = new L.Icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            });
+            const pickupMarker = L.marker([PICKUP_LAT, PICKUP_LNG], {icon: startIcon}).addTo(map).bindPopup("Pickup: {{ current_ride_request.pickup_location|default:ride.start_location }}");
+            
+            // Destination Marker
+             const endIcon = new L.Icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            });
+            const destMarker = L.marker([DEST_LAT, DEST_LNG], {icon: endIcon}).addTo(map).bindPopup("Destination: {{ ride.end_location }}");
+
+            // --- Geocoding Fallback ---
+            // If coordinates are default (Bangalore Center) and we have address strings, geocode them.
+            const isDefaultPickup = (Math.abs(PICKUP_LAT - 12.9716) < 0.0001 && Math.abs(PICKUP_LNG - 77.5946) < 0.0001);
+            const isDefaultDest = (Math.abs(DEST_LAT - 12.9716) < 0.0001 && Math.abs(DEST_LNG - 77.5946) < 0.0001);
+            
+            const pickupLocStr = "{{ current_ride_request.pickup_location|default:ride.start_location }}";
+            if (isDefaultPickup && pickupLocStr) {
+                geocodeAddress(pickupLocStr, (lat, lng) => {
+                    PICKUP_LAT = lat; PICKUP_LNG = lng;
+                    pickupMarker.setLatLng([lat, lng]);
+                    map.setView([lat, lng], 13);
+                });
+            }
+            if (isDefaultDest && "{{ ride.end_location }}") {
+                geocodeAddress("{{ ride.end_location }}", (lat, lng) => {
+                    DEST_LAT = lat; DEST_LNG = lng;
+                    destMarker.setLatLng([lat, lng]);
+                });
+            }
+        }
+
+        // Geocoding - OpenCage API
+        const OPENCAGE_API_KEY = '{{ OPENCAGE_API_KEY|default:"YOUR_OPENCAGE_API_KEY" }}';
+        
+        function geocodeAddress(query, callback) {
+            fetch(`https://api.opencagedata.com/geocode/v1/json?q=${encodeURIComponent(query)}&key=${OPENCAGE_API_KEY}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.results && data.results.length > 0) {
+                        callback(data.results[0].geometry.lat, data.results[0].geometry.lng);
+                    }
+                })
+                .catch(e => console.error("Geocoding failed", e));
+        }
+
+        initMap();
+        
+        // --- 2. Vehicle Icon Setup ---
+        var vehicleType = "{{ ride.vehicle_type }}";
+        var vehicleIconUrl = 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png'; // Generic Car
+        
+        if (vehicleType === 'Bike' || vehicleType === 'Scooter') {
+            vehicleIconUrl = 'https://cdn-icons-png.flaticon.com/512/3448/3448339.png';
+        } else if (vehicleType === 'SUV' || vehicleType === 'Van') {
+            vehicleIconUrl = 'https://cdn-icons-png.flaticon.com/512/3097/3097134.png';
+        }
+    
+        var carIcon = L.icon({
+            iconUrl: vehicleIconUrl,
+            iconSize: [48, 48],
+            iconAnchor: [24, 24],
+            popupAnchor: [0, -10]
+        });
+        
+        // --- 3. Routing Logic (Production Stable) ---
+        let routeColor = '#2dd4bf'; // Default teal
+        let isRouteCalculating = false;
+        
+        function initRouteControl(fromLat, fromLng, toLat, toLng, color, type) {
+            console.log('🛣️ Creating route control ONCE for type:', type);
+            
+            routeColor = color;
+            routeControl = L.Routing.control({
+                waypoints: [
+                    L.latLng(fromLat, fromLng),
+                    L.latLng(toLat, toLng)
+                ],
+                router: L.Routing.osrmv1({
+                    serviceUrl: 'https://router.project-osrm.org/route/v1'
+                }),
+                lineOptions: { styles: [{color: color, opacity: 0.7, weight: 5}] },
+                createMarker: function() { return null; },
+                addWaypoints: false,
+                draggableWaypoints: false,
+                fitSelectedRoutes: true,
+                show: false
+            }).addTo(map);
+            
+            routeControl._destinationType = type;
+            
+            // Track calculation state
+            routeControl.on('routingstart', function() {
+                isRouteCalculating = true;
+            });
+            routeControl.on('routesfound', function() {
+                isRouteCalculating = false;
+            });
+            routeControl.on('routingerror', function() {
+                isRouteCalculating = false;
+            });
+            
+            console.log('✓ Route control initialized');
+        }
+        
+        function updateRouteWaypoints(fromLat, fromLng, toLat, toLng) {
+            if (!routeControl || isRouteCalculating) return;
+            
+            routeControl.setWaypoints([
+                L.latLng(fromLat, fromLng),
+                L.latLng(toLat, toLng)
+            ]);
+        }
+        
+        function switchRouteType(fromLat, fromLng, toLat, toLng, color, type) {
+            // Only recreate if switching between PICKUP/DEST
+            if (routeControl && routeControl._destinationType === type) {
+                // Same type - just update waypoints
+                updateRouteWaypoints(fromLat, fromLng, toLat, toLng);
+            } else {
+                // Different type - need to remove and recreate
+                if (routeControl) {
+                    map.removeControl(routeControl);
+                    routeControl = null;
+                }
+                initRouteControl(fromLat, fromLng, toLat, toLng, color, type);
+            }
+        }
+    
+        // --- 4. Polling & Updates (UI & Map) ---
+        function updateUI(phase) {
+            // Update Stepper
+            for (let i = 1; i <= 4; i++) {
+                const stepEl = document.getElementById(`step-${i}`);
+                stepEl.classList.remove('active', 'completed');
+                if (i < phase) stepEl.classList.add('completed');
+                if (i === phase) stepEl.classList.add('active');
+            }
+            
+            // Show/Hide Content Sections
+            document.querySelectorAll('.step-view').forEach(el => el.style.display = 'none');
+            const view = document.getElementById(`view-step-${phase}`);
+            if (view) view.style.display = 'block';
+            
+            // Update Status Badge
+            const badge = document.getElementById('status-text');
+            const badgeContainer = document.getElementById('main-status-badge');
+            
+            if (phase === 1) {
+                badge.innerText = "PILOT APPROACHING";
+                badgeContainer.style.background = "#EFF6FF"; badgeContainer.style.color = "#1D4ED8";
+            } else if (phase === 2) {
+                badge.innerText = "PILOT ARRIVED";
+                badgeContainer.style.background = "#D1FAE5"; badgeContainer.style.color = "#047857";
+            } else if (phase === 3) {
+                badge.innerText = "IN TRANSIT";
+                badgeContainer.style.background = "#DEF7EC"; badgeContainer.style.color = "#03543F";
+            } else if (phase === 4) {
+                badge.innerText = "COMPLETED";
+                badgeContainer.style.background = "#F3F4F6"; badgeContainer.style.color = "#374151";
+            }
+        }
+
+        function pollLocation() {
+            fetch("{% url 'get_live_location' ride.id %}")
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) return;
+    
+                const lat = parseFloat(data.lat);
+                const lng = parseFloat(data.lng);
+                
+                // Determine Status from Backend
+                const rideStatus = data.ride_status || "{{ ride.status }}"; 
+                
+                // Calculate Distance to Pickup
+                let distToPickup = -1;
+                if (!isNaN(lat) && !isNaN(lng)) {
+                     distToPickup = getDistanceFromLatLonInM(lat, lng, PICKUP_LAT, PICKUP_LNG);
+                }
+
+                // --- PHASE LOGIC ---
+                let currentPhase = 1; 
+                const requestPickupStatus = "{{ current_ride_request.pickup_status|default:'' }}";
+                
+                if (rideStatus === 'COMPLETED' || data.status === 'destination_reached') {
+                    currentPhase = 4;
+                } else if (rideStatus === 'STARTED' || rideStatus === 'IN_PROGRESS') {
+                    currentPhase = 3;
+                } else {
+                    // Approved / Full / Open
+                    if (requestPickupStatus === 'ARRIVED') {
+                        currentPhase = 2;
+                    } else if (localStorage.getItem('pickupDetailsReached_' + RIDE_ID) === 'true') {
+                        currentPhase = 2;
+                    } else if (distToPickup !== -1 && distToPickup < 200) {
+                        currentPhase = 2;
+                    } else {
+                        currentPhase = 1;
+                    }
+                }
+                
+                updateUI(currentPhase);
+                updateDriverUI(currentPhase); 
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    // Update Vehicle Marker
+                    if (vehicleMarker) {
+                        vehicleMarker.setLatLng([lat, lng]);
+                    } else {
+                        vehicleMarker = L.marker([lat, lng], {icon: carIcon}).addTo(map).bindPopup("{{ ride.driver.username }}");
+                    }
+                    
+                    // --- Routing Update (Rapido-Style Stable) ---
+                    if (currentPhase === 3) {
+                        // Driver → Destination (Green Route)
+                        if (DEST_LAT !== 0 && DEST_LNG !== 0) {
+                            switchRouteType(lat, lng, DEST_LAT, DEST_LNG, '#10B981', 'DEST');
+                        }
+                    } else if (currentPhase === 1) {
+                        // Driver → Pickup (Blue Route)
+                        switchRouteType(lat, lng, PICKUP_LAT, PICKUP_LNG, '#2dd4bf', 'PICKUP');
+                    } else if (currentPhase === 2) {
+                        // Arrived at pickup - keep route visible but hide it
+                        if (routeControl) {
+                            map.removeControl(routeControl);
+                            routeControl = null;
+                        }
+                    } else if (currentPhase === 4) {
+                        // Completed - remove route
+                        if (routeControl) {
+                            map.removeControl(routeControl);
+                            routeControl = null;
+                        }
+                    }
+                }
+            })
+            .catch(err => console.error("Tracking Error:", err));
+        }
+
+        // Driver UI Helper
+        function updateDriverUI(phase) {
+            // Only runs if driver elements exist
+            const p1 = document.getElementById('driver-phase-1-controls');
+            const p2 = document.getElementById('driver-phase-2-controls');
+            const p3 = document.getElementById('driver-phase-3-controls');
+            
+            if (p1 && p2 && p3) {
+                p1.style.display = 'none';
+                p2.style.display = 'none';
+                p3.style.display = 'none';
+                
+                if (phase === 1) p1.style.display = 'block';
+                if (phase === 2) p2.style.display = 'block';
+                if (phase === 3) p3.style.display = 'block';
+            }
+        }
+        
+        // Expose functions to global scope for buttons
+        window.setPickupReached = function() {
+            localStorage.setItem('pickupDetailsReached_' + RIDE_ID, 'true');
+            // Force phase update immediately
+            pollLocation();
+            alert("Status updated: Pickup Reached. Ask passenger for OTP.");
+        };
+        
+        window.verifyOTP = function(e) {
+            e.preventDefault();
+            const otp = document.getElementById('otpInput').value;
+            // Get Request ID - We need the ID of the passenger request.
+            // Using passengers loop logic from backend context
+            const reqId = "{{ passengers.0.id|default:'' }}"; 
+            if (!reqId) { alert("No active passenger request id found."); return; }
+            
+            fetch("{% url 'verify_ride_otp' %}", {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+                body: JSON.stringify({ request_id: reqId, otp: otp })
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d.status === 'success') {
+                    alert("OTP Verified! Ride Started.");
+                    localStorage.removeItem('pickupDetailsReached_' + RIDE_ID); // Clear temp state
+                    window.location.reload();
+                } else {
+                    alert("Error: " + d.message);
+                }
+            });
+        };
+        
+        window.completeRideManual = function() {
+             fetch("{% url 'complete_ride_api' %}", {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+                body: JSON.stringify({ ride_id: RIDE_ID })
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d.status === 'success') {
+                    alert("Ride Completed!");
+                    window.location.reload();
+                } else {
+                    alert("Error: " + d.message);
+                }
+            });
+        };
+        
+        // Helper
+        function getDistanceFromLatLonInM(lat1, lon1, lat2, lon2) {
+            var R = 6371000; 
+            var dLat = deg2rad(lat2-lat1);  
+            var dLon = deg2rad(lon2-lon1); 
+            var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                    Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * 
+                    Math.sin(dLon/2) * Math.sin(dLon/2); 
+            var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
+            return R * c;
+        }
+        function deg2rad(deg) { return deg * (Math.PI/180); }
+    
+        // Start Polling every 15 seconds
+        setInterval(pollLocation, 15000);
+        
+        
+        // --- SOS Button Logic ---
+        const sosBtn = document.getElementById('sosButton');
+        if (sosBtn) {
+            sosBtn.addEventListener('click', function() {
+                if (confirm("ARE YOU SURE? This will send an SOS...")) {
+                     if (navigator.geolocation) {
+                        sosBtn.style.opacity = '0.7';
+                        sosBtn.innerText = '...';
+                        navigator.geolocation.getCurrentPosition(function(position) {
+                            fetch("{% url 'trigger_sos' %}", {
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+                                body: JSON.stringify({lat: position.coords.latitude, lng: position.coords.longitude})
+                            })
+                            .then(r => r.json())
+                            .then(d => {
+                                sosBtn.style.opacity = '1'; sosBtn.innerText = 'SOS';
+                                alert(d.status === 'success' ? "SOS SENT!" : d.message);
+                            });
+                        });
+                     } else { alert("GPS not supported"); }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

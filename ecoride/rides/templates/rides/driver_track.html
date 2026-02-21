@@ -1,0 +1,107 @@
+{% extends 'rides/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="card p-4 shadow-lg rounded-lg border-0">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="h4 font-weight-bold text-gray-800">Navigating to Destination</h2>
+            <span class="badge badge-success px-3 py-2">Ride Active</span>
+        </div>
+        
+        <p class="text-gray-600 mb-4">Sharing your live location with passengers...</p>
+        
+        <div id="status-display" class="alert alert-info d-flex align-items-center">
+            <div class="spinner-border spinner-border-sm mr-2" role="status"></div>
+            <span>Initializing Tracking...</span>
+        </div>
+        
+        <div class="mt-4">
+            <button class="btn btn-danger w-100 py-3 font-weight-bold shadow-sm" onclick="stopTracking()">Stop Tracking / Emergency Stop</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const rideId = "{{ ride.id }}";
+    // Ensure the URL pattern name matches what we defined in urls.py
+    const updateUrl = "{% url 'update_live_location' ride.id %}";
+    // Redirect to dashboard or relevant page on completion
+    const summaryUrl = "{% url 'dashboard' %}"; 
+
+    const statusDiv = document.getElementById('status-display');
+    let watchId = null;
+
+    function updateLocation(position) {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+
+        statusDiv.innerHTML = `
+            <div class="spinner-grow spinner-grow-sm text-success mr-2" role="status"></div>
+            Tracking Active: <strong>${lat.toFixed(5)}, ${lng.toFixed(5)}</strong>
+        `;
+        statusDiv.className = "alert alert-success d-flex align-items-center";
+
+        fetch(updateUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                lat: lat,
+                lng: lng
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log('Location updated:', data);
+            
+            if (data.status === 'destination_reached') {
+                statusDiv.className = "alert alert-primary";
+                statusDiv.innerHTML = "<strong>Destination Reached!</strong> Completing ride...";
+                
+                // Stop tracking
+                if (watchId) navigator.geolocation.clearWatch(watchId);
+                
+                setTimeout(() => {
+                    window.location.href = summaryUrl;
+                }, 2000);
+            }
+        })
+        .catch(error => {
+            console.error('Network Error:', error);
+            // Don't alert user on every network blip, but log it
+        });
+    }
+
+    function handleError(error) {
+        console.error('Geolocation Error:', error);
+        statusDiv.className = "alert alert-danger";
+        statusDiv.innerText = "GPS Error: " + error.message;
+    }
+
+    function startTracking() {
+        if (navigator.geolocation) {
+            // High accuracy for driving, update every change
+            watchId = navigator.geolocation.watchPosition(updateLocation, handleError, {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
+            });
+        } else {
+            statusDiv.className = "alert alert-danger";
+            statusDiv.innerText = "Geolocation is not supported by this browser.";
+        }
+    }
+
+    function stopTracking() {
+        if (watchId) navigator.geolocation.clearWatch(watchId);
+        statusDiv.className = "alert alert-warning";
+        statusDiv.innerText = "Tracking Stopped Manually.";
+    }
+
+    // Start immediately
+    startTracking();
+</script>
+{% endblock %}

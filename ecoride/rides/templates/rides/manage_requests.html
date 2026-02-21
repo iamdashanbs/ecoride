@@ -1,0 +1,235 @@
+{% extends 'rides/base.html' %}
+
+{% block extra_head %}
+<style>
+    #bulkActionToolbar {
+        position: sticky;
+        top: 60px;
+        background: linear-gradient(135deg, var(--primary), #059669);
+        color: white;
+        padding: 1rem 1.5rem;
+        border-radius: var(--radius-main);
+        box-shadow: var(--shadow-card);
+        margin-bottom: 1.5rem;
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        z-index: 10;
+    }
+    
+    #bulkActionToolbar.visible {
+        display: flex;
+    }
+    
+    .toolbar-left {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+    
+    .selected-count {
+        font-size: 1.1rem;
+        font-weight: 700;
+    }
+    
+    .checkbox-cell {
+        width: 40px;
+        text-align: center;
+    }
+    
+    input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+        accent-color: var(--primary);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto;">
+    <h2 style="font-size: 1.8rem; margin-bottom: 2rem; color: var(--text-main); font-weight: 700;">Incoming Requests</h2>
+
+    <!-- Bulk Action Toolbar -->
+    <div id="bulkActionToolbar">
+        <div class="toolbar-left">
+            <span class="selected-count">
+                <span id="selectedCount">0</span> request(s) selected
+            </span>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button onclick="bulkApprove()" class="btn-primary" style="background: white; color: var(--primary); padding: 10px 20px; font-size: 0.9rem; font-weight: 700;">
+                Accept Selected
+            </button>
+            <button onclick="clearSelection()" class="btn-primary" style="background: rgba(255,255,255,0.2); padding: 10px 20px; font-size: 0.9rem;">
+                Clear Selection
+            </button>
+        </div>
+    </div>
+
+    <div class="eco-card" style="overflow: hidden;">
+        <form id="bulkApprovalForm" method="POST" action="{% url 'bulk_approve_requests' %}">
+            {% csrf_token %}
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead style="background: #F9FAFB; border-bottom: 1px solid var(--divider);">
+                    <tr style="text-align: left;">
+                        <th class="checkbox-cell" style="padding: 1.2rem;">
+                            <input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)">
+                        </th>
+                        <th style="padding: 1.2rem; color: var(--text-secondary); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">Passenger</th>
+                        <th style="padding: 1.2rem; color: var(--text-secondary); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">Ride Details</th>
+                        <th style="padding: 1.2rem; color: var(--text-secondary); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">Offer</th>
+                        <th style="padding: 1.2rem; color: var(--text-secondary); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">Status</th>
+                        <th style="padding: 1.2rem; text-align: right; color: var(--text-secondary); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if grouped_requests %}
+                        {% for group in grouped_requests %}
+                        <!-- Ride Header Row -->
+                        <tr style="background: linear-gradient(135deg, #F9FAFB, #E5E7EB); border-top: 2px solid var(--divider);">
+                            <td colspan="6" style="padding: 1.2rem 1.5rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div style="flex: 1;">
+                                        <div style="font-weight: 700; font-size: 1.1rem; color: var(--text-main); margin-bottom: 6px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 6px; color: var(--primary);"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                            {{ group.ride.start_location|truncatechars:30 }} <span style="color: var(--primary); font-size: 1.2rem;">→</span> {{ group.ride.end_location|truncatechars:30 }}
+                                        </div>
+                                        <div style="display: flex; gap: 12px; font-size: 0.85rem; color: var(--text-secondary);">
+                                            <span>
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                                {{ group.ride.departure_time|date:"M d, Y" }} at {{ group.ride.departure_time|date:"H:i" }}
+                                            </span>
+                                            <span>
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                                {{ group.available_seats }} seats available
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div style="text-align: right;">
+                                        <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;">Pending Requests</div>
+                                        <div style="display: flex; align-items: center; gap: 10px;">
+                                            <div style="font-weight: 700; font-size: 1.2rem; {% if group.is_overbooked %}color: #DC2626;{% else %}color: var(--primary);{% endif %}">
+                                                {{ group.total_pending_seats }}/{{ group.available_seats }} seats
+                                            </div>
+                                            {% if group.is_overbooked %}
+                                            <span style="background: #FEE2E2; color: #DC2626; padding: 4px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 800; text-transform: uppercase;">⚠ Overbooked</span>
+                                            {% else %}
+                                            <span style="background: #D1FAE5; color: #059669; padding: 4px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 800; text-transform: uppercase;">✓ OK</span>
+                                            {% endif %}
+                                        </div>
+                                        <!-- Seat Utilization Bar -->
+                                        <div style="width: 200px; height: 8px; background: #E5E7EB; border-radius: 4px; margin-top: 8px; overflow: hidden;">
+                                            {% widthratio group.total_pending_seats group.available_seats 100 as percentage %}
+                                            <div style="height: 100%; {% if group.is_overbooked %}background: #DC2626;{% else %}background: var(--primary);{% endif %} width: {% if percentage > 100 %}100{% else %}{{ percentage }}{% endif %}%;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        
+                        <!-- Requests for this Ride -->
+                        {% for req in group.requests %}
+                        <tr style="border-bottom: 1px solid var(--divider); {% if forloop.last %}border-bottom: 2px solid var(--divider);{% endif %}">
+                            <td class="checkbox-cell" style="padding: 1.5rem 1.2rem;">
+                                <input type="checkbox" class="request-checkbox" name="request_ids[]" value="{{ req.id }}" onchange="updateSelection()">
+                            </td>
+                            <td style="padding: 1.5rem 1.2rem;">
+                                <div style="font-weight: 700; color: var(--text-main); font-size: 1rem;">{{ req.passenger.username }}</div>
+                                <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px;">Rating: 4.8 ★</div>
+                            </td>
+                            <td style="padding: 1.5rem 1.2rem;">
+                                <div style="font-weight: 600; color: var(--text-main); font-size: 0.95rem;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; color: var(--primary);"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                    {{ req.seats_needed }} seat(s)
+                                </div>
+                                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">Requested {{ req.created_at|timesince }} ago</div>
+                            </td>
+                            <td style="padding: 1.5rem 1.2rem;">
+                                <span style="color: var(--text-main); font-weight: 700; font-size: 1rem;">₹{{ req.offered_price }}</span>
+                                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">(Split Share)</div>
+                            </td>
+                            <td style="padding: 1.5rem 1.2rem;">
+                                <span style="padding: 6px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+                                    {% if req.status == 'PENDING' %}background: #FFFBEB; color: #D97706;
+                                    {% elif req.status == 'APPROVED' %}background: #D1FAE5; color: #059669;
+                                    {% elif req.status == 'REJECTED' %}background: #FEE2E2; color: #DC2626;
+                                    {% endif %}">
+                                    {{ req.status }}
+                                </span>
+                            </td>
+                            <td style="padding: 1.5rem 1.2rem; text-align: right;">
+                                <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                                    <a href="{% url 'approve_ride_request' req.id %}" class="btn-primary" style="background: var(--success); padding: 8px 16px; font-size: 0.85rem;">Accept</a>
+                                    <a href="{% url 'reject_ride_request' req.id %}" class="btn-primary" style="background: var(--danger); padding: 8px 16px; font-size: 0.85rem;">Reject</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="6" style="padding: 4rem; text-align: center; color: var(--text-secondary);">
+                            No pending requests found.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </form>
+    </div>
+</div>
+
+<script>
+    function updateSelection() {
+        const checkboxes = document.querySelectorAll('.request-checkbox:checked');
+        const count = checkboxes.length;
+        const toolbar = document.getElementById('bulkActionToolbar');
+        const countSpan = document.getElementById('selectedCount');
+        const selectAllCheckbox = document.getElementById('selectAll');
+        
+        countSpan.textContent = count;
+        
+        if (count > 0) {
+            toolbar.classList.add('visible');
+        } else {
+            toolbar.classList.remove('visible');
+        }
+        
+        // Update "Select All" checkbox state
+        const totalCheckboxes = document.querySelectorAll('.request-checkbox').length;
+        selectAllCheckbox.checked = count === totalCheckboxes && totalCheckboxes > 0;
+        selectAllCheckbox.indeterminate = count > 0 && count < totalCheckboxes;
+    }
+    
+    function toggleSelectAll(checkbox) {
+        const checkboxes = document.querySelectorAll('.request-checkbox');
+        checkboxes.forEach(cb => {
+            cb.checked = checkbox.checked;
+        });
+        updateSelection();
+    }
+    
+    function clearSelection() {
+        const checkboxes = document.querySelectorAll('.request-checkbox');
+        checkboxes.forEach(cb => {
+            cb.checked = false;
+        });
+        document.getElementById('selectAll').checked = false;
+        updateSelection();
+    }
+    
+    function bulkApprove() {
+        const checkboxes = document.querySelectorAll('.request-checkbox:checked');
+        
+        if (checkboxes.length === 0) {
+            alert('Please select at least one request to approve.');
+            return;
+        }
+        
+        if (confirm(`Are you sure you want to approve ${checkboxes.length} request(s)?`)) {
+            document.getElementById('bulkApprovalForm').submit();
+        }
+    }
+</script>
+{% endblock %}

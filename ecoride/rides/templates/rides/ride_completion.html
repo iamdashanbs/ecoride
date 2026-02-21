@@ -1,0 +1,194 @@
+{% extends 'rides/base.html' %}
+{% load static %}
+
+{% block content %}
+<div style="min-height: 80vh; display: flex; align-items: center; justify-content: center; background: #F3F4F6;">
+    <div class="eco-card" style="width: 100%; max-width: 550px; padding: 0; overflow: hidden; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);">
+        
+        <!-- Header Section -->
+        <div style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); padding: 2.5rem; text-align: center; color: white;">
+            <div style="width: 70px; height: 70px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; font-size: 2.5rem; backdrop-filter: blur(4px);">
+                🎉
+            </div>
+            <h2 style="font-size: 1.8rem; margin: 0 0 0.5rem; font-weight: 800; letter-spacing: -0.5px;">
+                {% if is_driver %}Ride Completed!{% else %}You've Arrived!{% endif %}
+            </h2>
+            <div style="opacity: 0.9;">
+                {% if is_driver %}Thank you for driving safely.{% else %}We hope you had a pleasant journey.{% endif %}
+            </div>
+        </div>
+
+        <div style="padding: 2.5rem;">
+            
+            {% if is_driver %}
+            <!-- DRIVER VIEW: Rating Only -->
+            <form method="POST" action="{% url 'rate_passenger' ride_id=ride.id %}">
+                {% csrf_token %}
+                <div style="text-align: center; margin-bottom: 2rem;">
+                    <p style="color: var(--text-secondary); margin-bottom: 2rem;">How was your passenger?</p>
+                    
+                    {% for p in passengers %}
+                    <div style="border: 1px solid var(--divider); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem;">
+                         <div style="font-weight: 700; color: var(--text-main); margin-bottom: 1rem;">{{ p.passenger.username }}</div>
+                         <input type="hidden" name="passenger_id" value="{{ p.passenger.id }}">
+                         
+                         <!-- Rating Reused -->
+                         <div class="rating-stars" style="display: flex; justify-content: center; gap: 8px; flex-direction: row-reverse; margin-bottom: 1rem;">
+                            <input type="radio" name="rating_{{ p.passenger.id }}" value="5" id="star5-{{ p.id }}" style="display: none;"><label for="star5-{{ p.id }}" style="font-size: 2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                            <input type="radio" name="rating_{{ p.passenger.id }}" value="4" id="star4-{{ p.id }}" style="display: none;"><label for="star4-{{ p.id }}" style="font-size: 2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                            <input type="radio" name="rating_{{ p.passenger.id }}" value="3" id="star3-{{ p.id }}" style="display: none;"><label for="star3-{{ p.id }}" style="font-size: 2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                            <input type="radio" name="rating_{{ p.passenger.id }}" value="2" id="star2-{{ p.id }}" style="display: none;"><label for="star2-{{ p.id }}" style="font-size: 2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                            <input type="radio" name="rating_{{ p.passenger.id }}" value="1" id="star1-{{ p.id }}" style="display: none;"><label for="star1-{{ p.id }}" style="font-size: 2rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                        </div>
+                        
+                        <input type="text" name="comment_{{ p.passenger.id }}" class="eco-input" placeholder="Leave a review..." style="width: 100%; border: 1px solid var(--divider);">
+                    </div>
+                    {% endfor %}
+                    
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; padding: 1rem;">Submit Feedback</button>
+            </form>
+
+            {% else %}
+            <!-- PASSENGER VIEW: Payment + Rating -->
+            <form method="POST" action="{% url 'confirm_payment' ride_request_id %}">
+                {% csrf_token %}
+                
+                <!-- Fare Display -->
+                <div style="text-align: center; margin-bottom: 2rem;">
+                    <div style="text-transform: uppercase; color: var(--text-secondary); font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; margin-bottom: 0.5rem;">Total Fare</div>
+                    <div style="font-size: 2.5rem; font-weight: 800; color: var(--text-main); letter-spacing: -1px;">₹{{ total_fare|floatformat:2 }}</div>
+                </div>
+
+                <!-- Payment Method Selection -->
+                <div style="margin-bottom: 2rem;">
+                     <label style="display: block; margin-bottom: 1rem; font-weight: 700; color: var(--text-main);">Select Payment Method</label>
+                     <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;">
+                        <!-- Wallet Option -->
+                        <label style="cursor: pointer; position: relative;">
+                            <input type="radio" name="payment_method" value="WALLET" checked style="display: none;" onchange="updatePaymentStyle(this)">
+                            <div class="payment-card selected">
+                                <div class="payment-icon"><i class="fas fa-wallet"></i></div>
+                                <div style="font-weight: 700; color: var(--text-main);">EcoWallet</div>
+                                <div class="balance-tag">
+                                    Bal: ₹{{ user.wallet.balance|floatformat:0 }}
+                                </div>
+                            </div>
+                        </label>
+                        
+                        <!-- Cash Option -->
+                        <label style="cursor: pointer; position: relative;">
+                            <input type="radio" name="payment_method" value="CASH" style="display: none;" onchange="updatePaymentStyle(this)">
+                            <div class="payment-card">
+                                <div class="payment-icon"><i class="fas fa-money-bill-wave"></i></div>
+                                <div style="font-weight: 700; color: var(--text-main);">Cash</div>
+                                <div style="font-size: 0.8rem; color: var(--text-secondary);">Pay Driver</div>
+                            </div>
+                        </label>
+                     </div>
+                </div>
+
+                <!-- Rating Section -->
+                <div style="margin-bottom: 2rem; text-align: center; background: #F9FAFB; padding: 1.5rem; border-radius: 12px;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 700; color: var(--text-main); font-size: 0.95rem;">Rate your Pilot</label>
+                    <div class="rating-stars" style="display: flex; justify-content: center; gap: 8px; flex-direction: row-reverse;">
+                        <input type="radio" name="rating" value="5" id="star5" style="display: none;"><label for="star5" style="font-size: 2.5rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                        <input type="radio" name="rating" value="4" id="star4" style="display: none;"><label for="star4" style="font-size: 2.5rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                        <input type="radio" name="rating" value="3" id="star3" style="display: none;"><label for="star3" style="font-size: 2.5rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                        <input type="radio" name="rating" value="2" id="star2" style="display: none;"><label for="star2" style="font-size: 2.5rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                        <input type="radio" name="rating" value="1" id="star1" style="display: none;"><label for="star1" style="font-size: 2.5rem; cursor: pointer; color: #E5E7EB; line-height: 1;">★</label>
+                    </div>
+                </div>
+
+                <!-- Review (Optional) -->
+                <div style="margin-bottom: 1.5rem;">
+                     <input type="text" name="comment" class="eco-input" placeholder="Leave a note? (Optional)" style="width: 100%; border: 1px solid var(--divider);">
+                </div>
+
+                <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; background: var(--text-main); font-size: 1.1rem; padding: 1rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
+                    Confirm Payment & Finish
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes slideUp {
+        from { transform: translateY(50px); opacity: 0; }
+        to { transform: translateY(0); opacity: 1; }
+    }
+    .rating-stars input:checked ~ label,
+    .rating-stars label:hover,
+    .rating-stars label:hover ~ label {
+        color: #F59E0B !important;
+    }
+    
+    /* Payment Cards */
+    .payment-card {
+        border: 2px solid var(--divider);
+        padding: 1.5rem;
+        border-radius: 16px;
+        background: white;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+    }
+    
+    .payment-card:hover {
+        border-color: var(--primary);
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+    
+    .payment-card.selected {
+        border-color: var(--primary);
+        background: #EFF6FF; 
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+    
+    .payment-icon {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+        color: var(--text-secondary);
+        transition: color 0.3s;
+    }
+    
+    .payment-card.selected .payment-icon {
+        color: var(--primary);
+    }
+    
+    .balance-tag {
+        font-size: 0.8rem; 
+        background: #DEF7EC; 
+        color: #03543F; 
+        padding: 2px 8px; 
+        border-radius: 12px;
+        font-weight: 600;
+        margin-top: 4px;
+        display: inline-block;
+    }
+</style>
+
+<script>
+    function updatePaymentStyle(radio) {
+        document.querySelectorAll('.payment-card').forEach(el => {
+            el.classList.remove('selected');
+            el.querySelector('.payment-icon').style.color = 'var(--text-secondary)';
+        });
+        const card = radio.nextElementSibling;
+        card.classList.add('selected');
+        card.querySelector('.payment-icon').style.color = 'var(--primary)';
+    }
+</script>
+
+{% endblock %}

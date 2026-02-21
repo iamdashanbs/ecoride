@@ -1,0 +1,130 @@
+{% extends 'rides/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card bg-dark text-white border-primary shadow-lg hover-effect">
+            <div class="card-header bg-transparent border-bottom border-primary">
+                <h3 class="card-title text-center text-primary mb-0">
+                    <i class="bi bi-wallet2 me-2"></i> Add Funds
+                </h3>
+            </div>
+            <div class="card-body p-4">
+                
+                <div class="text-center mb-4">
+                    <p class="text-muted">Top up your wallet securely via PhonePe.</p>
+                    <h2 class="display-6 fw-bold">₹{{ user.wallet.balance|default:"0.00" }}</h2>
+                    <small class="text-secondary">Current Balance</small>
+                </div>
+
+                <form method="post" action="{% url 'add_funds' %}">
+                    {% csrf_token %}
+                    
+                    <div class="mb-4">
+                        <label for="amount" class="form-label text-info">Enter Amount (₹)</label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-dark border-secondary text-white">₹</span>
+                            <input type="number" name="amount" id="amount" class="form-control bg-dark text-white border-secondary" placeholder="100" min="1" required>
+                        </div>
+                        <div class="form-text text-secondary">Minimum amount: ₹1</div>
+                    </div>
+
+                    <!-- Quick Options -->
+                    <div class="d-flex justify-content-between mb-4 gap-2">
+                        <button type="button" class="btn btn-outline-secondary flex-grow-1" onclick="selectAmount(100)">+100</button>
+                        <button type="button" class="btn btn-outline-secondary flex-grow-1" onclick="selectAmount(500)">+500</button>
+                        <button type="button" class="btn btn-outline-secondary flex-grow-1" onclick="selectAmount(1000)">+1000</button>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-3 fw-bold">
+                        Proceed to Pay <i class="bi bi-arrow-right ms-2"></i>
+                    </button>
+                </form>
+            </div>
+            <div class="card-footer bg-transparent border-top border-secondary text-center">
+                <small class="text-muted"><i class="bi bi-shield-check me-1"></i> Secured by PhonePe</small>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="row justify-content-center mt-5">
+    <div class="col-lg-10">
+        <div class="card bg-dark text-white border-secondary shadow-lg">
+            <div class="card-header border-bottom border-secondary">
+                <h4 class="card-title text-primary mb-0"><i class="bi bi-clock-history me-2"></i>Transaction History</h4>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover mb-0 align-middle">
+                        <thead class="bg-black text-secondary">
+                            <tr>
+                                <th class="py-3 ps-4">Date</th>
+                                <th class="py-3">Description</th>
+                                <th class="py-3">Amount</th>
+                                <th class="py-3">Type</th>
+                                <th class="py-3">From / To</th>
+                                <th class="py-3 pe-4">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for txn in transactions %}
+                            <tr>
+                                <td class="ps-4 text-muted">{{ txn.timestamp|date:"M d, Y H:i" }}</td>
+                                <td>{{ txn.description|default:"-" }}</td>
+                                <td class="fw-bold {% if txn.transaction_type == 'DEPOSIT' or txn.transaction_type == 'EARNING' or txn.transaction_type == 'REFUND' %}text-success{% else %}text-danger{% endif %}">
+                                    {% if txn.transaction_type == 'DEPOSIT' or txn.transaction_type == 'EARNING' or txn.transaction_type == 'REFUND' %}+{% else %}-{% endif %}₹{{ txn.amount }}
+                                </td>
+                                <td><span class="badge bg-secondary bg-opacity-50 border border-secondary">{{ txn.get_transaction_type_display }}</span></td>
+                                <td>
+                                    {% if txn.related_user %}
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-sm me-2 bg-primary text-white rounded-circle d-flex justify-content-center align-items-center" style="width: 24px; height: 24px; font-size: 12px;">
+                                                {{ txn.related_user.username|first|upper }}
+                                            </div>
+                                            {{ txn.related_user.username }}
+                                        </div>
+                                    {% else %}
+                                        {% if txn.transaction_type == 'EARNING' %}
+                                            <span class="text-muted">Passenger (Legacy)</span>
+                                        {% elif txn.transaction_type == 'PAYMENT' %}
+                                            <span class="text-muted">Driver (Legacy)</span>
+                                        {% else %}
+                                            <span class="text-muted fst-italic">System / Gateway</span>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                <td class="pe-4">
+                                    {% if txn.status == 'SUCCESS' %}
+                                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Success</span>
+                                    {% elif txn.status == 'PENDING' %}
+                                        <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Pending</span>
+                                    {% else %}
+                                        <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>{{ txn.status }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">
+                                    <i class="bi bi-receipt display-6 d-block mb-3"></i>
+                                    No transaction history found.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function selectAmount(val) {
+        document.getElementById('amount').value = val;
+    }
+</script>
+{% endblock %}

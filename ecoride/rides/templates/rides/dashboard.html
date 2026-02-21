@@ -1,0 +1,35 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div class="main-container" style="max-width: 1200px; padding: 0;">
+    
+    <!-- NOTIFICATIONS SECTION -->
+    {% if notifications %}
+    <div class="eco-card" style="margin-bottom: 2rem; padding: 1.5rem;">
+        <h3 style="color: var(--text-main); margin-top: 0; font-size: 1.25rem; margin-bottom: 1rem; font-weight: 700;">Notifications</h3>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+        {% for notif in notifications %}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; border-radius: 12px; background: #F9FAFB; border: 1px solid var(--divider);">
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <div style="width: 8px; height: 8px; background: var(--primary); border-radius: 50%;"></div>
+                <span style="color: var(--text-main); font-weight: 500;">{{ notif.message }}</span>
+            </div>
+            {% if notif.link %}
+                <a href="{{ notif.link }}" class="btn-primary" style="padding: 6px 16px; font-size: 0.85rem;">View</a>
+            {% endif %}
+        </div>
+        {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <h2 class="page-title" style="margin-bottom: 2rem; font-size: 1.75rem;">Overview</h2>
+
+    {% if is_rider %}
+        {% include 'rides/rider_dashboard.html' %}
+    {% else %}
+        {% include 'rides/passenger_dashboard.html' %}
+    {% endif %}
+
+</div>
+{% endblock %}

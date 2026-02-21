@@ -1,0 +1,26 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div style="max-width: 500px; margin: 4rem auto; padding: 2.5rem; background: var(--bg-card); border-radius: 20px; text-align: center; box-shadow: var(--shadow-card);">
+    <div style="width: 64px; height: 64px; background: #FEF3C7; color: #D97706; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem;">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+    </div>
+    
+    <h2 style="font-size: 1.5rem; margin-bottom: 1rem; color: var(--text-main); font-weight: 700;">Cancel Ride Request?</h2>
+    
+    <p style="color: var(--text-secondary); margin-bottom: 2rem; line-height: 1.6;">
+        You are about to cancel your request for the ride<br>
+        <strong>{{ req.ride.start_location }}</strong> to <strong>{{ req.ride.end_location }}</strong>.
+        <br><br>
+        This will notify the driver and release any held seats.
+    </p>
+    
+    <form method="post">
+        {% csrf_token %}
+        <div style="display: flex; gap: 15px;">
+            <a href="{% url 'my_requests' %}" class="btn-primary" style="flex: 1; background: #F3F4F6; color: var(--text-main);">Keep Request</a>
+            <button type="submit" class="btn-primary" style="flex: 1; background: #D97706; box-shadow: 0 4px 12px rgba(217, 119, 6, 0.3);">Yes, Cancel</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

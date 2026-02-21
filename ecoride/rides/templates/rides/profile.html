@@ -1,0 +1,62 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div class="container" style="max-width: 600px; margin: 0 auto; padding-top: 2rem;">
+    <div class="eco-card" style="padding: 2.5rem;">
+        <div style="text-align: center; margin-bottom: 2rem;">
+             <div style="width: 120px; height: 120px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; margin: 0 auto 1.5rem; overflow: hidden; box-shadow: 0 5px 15px rgba(16, 185, 129, 0.2);">
+                {% if user.profile_photo %}
+                    <img src="{{ user.profile_photo.url }}" alt="{{ user.username }}" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                    <span style="font-size: 3rem; font-weight: 700;">{{ user.username|first|upper }}</span>
+                {% endif %}
+            </div>
+            <h2 style="margin: 0; color: var(--text-main);">{{ user.username }}</h2>
+            <p style="color: var(--text-secondary);">{{ user.get_role_display }}</p>
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+            <label style="color: var(--text-secondary); font-size: 0.9rem;">Email</label>
+            <div style="padding: 1rem; background: var(--bg-main); border-radius: var(--radius-main); margin-top: 0.5rem; color: var(--text-main);">{{ user.email }}</div>
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+            <label style="color: var(--text-secondary); font-size: 0.9rem;">Full Name</label>
+            <div style="padding: 1rem; background: var(--bg-main); border-radius: var(--radius-main); margin-top: 0.5rem; color: var(--text-main);">{{ user.first_name }} {{ user.last_name }}</div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+            <div>
+                <label style="color: var(--text-secondary); font-size: 0.9rem;">Gender</label>
+                <div style="padding: 1rem; background: var(--bg-main); border-radius: var(--radius-main); margin-top: 0.5rem; color: var(--text-main);">{{ user.gender }}</div>
+            </div>
+            <div>
+                <label style="color: var(--text-secondary); font-size: 0.9rem;">Preference</label>
+                <div style="padding: 1rem; background: var(--bg-main); border-radius: var(--radius-main); margin-top: 0.5rem; color: var(--text-main);">
+                    {% if user.role == 'RIDER' %}
+                        Passenger: {{ user.get_preferred_gender_display }}
+                    {% else %}
+                        Driver: {{ user.get_preferred_gender_display }}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+            <label style="color: var(--text-secondary); font-size: 0.9rem;">Emergency Contact</label>
+            <div style="padding: 1rem; background: var(--bg-main); border-radius: var(--radius-main); margin-top: 0.5rem; color: var(--text-main);">
+                {% if user.emergency_contact_name %}
+                    {{ user.emergency_contact_name }} ({{ user.emergency_contact_number }})
+                {% else %}
+                    <span style="color: var(--text-secondary);">Not set</span>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+            <a href="{% url 'edit_profile' %}" class="btn-primary" style="flex: 1; text-align: center; text-decoration: none; padding: 12px; border-radius: 12px;">Edit Profile</a>
+            <a href="{% url 'dashboard' %}" class="btn-secondary" style="flex: 1; text-align: center; text-decoration: none; padding: 12px; border: 1px solid var(--divider); border-radius: 12px; color: var(--text-main);">Back to Dashboard</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

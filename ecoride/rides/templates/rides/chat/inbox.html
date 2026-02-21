@@ -1,0 +1,132 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div class="eco-card" style="padding: 2rem; max-width: 800px; margin: 0 auto; min-height: 60vh;">
+    <h2 style="margin-top: 0; color: var(--text-main); margin-bottom: 2rem; font-size: 1.5rem;">Messages</h2>
+    <div class="ride-list">
+        {% for item in inbox_items %}
+            <a href="{% url 'ride_chat' item.ride.id %}" class="ride-item {% if item.unread_count > 0 %}unread{% endif %}">
+                <div class="ride-info" style="width: 100%;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
+                        <h4 style="font-size: 1.1rem; font-weight: {% if item.unread_count > 0 %}700{% else %}600{% endif %}; color: var(--text-main); margin: 0;">
+                            {{ item.ride.start_location }} <span style="color: var(--text-secondary); margin: 0 5px;">→</span> {{ item.ride.end_location }}
+                        </h4>
+                        {% if item.last_message %}
+                            <span style="font-size: 0.75rem; color: {% if item.unread_count > 0 %}var(--primary){% else %}var(--text-secondary){% endif %}; font-weight: 600;">{{ item.last_message.timestamp|date:"H:i" }}</span>
+                        {% else %}
+                             <span class="date">{{ item.ride.departure_time|date:"M d" }}</span>
+                        {% endif %}
+                    </div>
+                    
+                    <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 6px;">
+                        {% if item.is_driver %}
+                            <span style="font-weight: 600; color: var(--text-main);">Members:</span> {{ item.other_party_names|join:", " }}
+                        {% else %}
+                            <span style="font-weight: 600; color: var(--text-main);">Pilot:</span> {{ item.other_party_names|first }}
+                        {% endif %}
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div style="font-size: 0.85rem; color: {% if item.unread_count > 0 %}var(--text-main){% else %}#9CA3AF{% endif %}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80%; {% if item.unread_count > 0 %}font-weight: 600;{% endif %}">
+                            {% if item.last_message %}
+                                {% if item.last_message.sender == user %}You: {% else %}{{ item.last_message.sender.username }}: {% endif %}
+                                {{ item.last_message.content }}
+                            {% else %}
+                                <span style="font-style: italic;">No messages yet</span>
+                            {% endif %}
+                        </div>
+                        {% if item.unread_count > 0 %}
+                            <div style="background: var(--danger); color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+                                {{ item.unread_count }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </a>
+        {% empty %}
+            <div style="text-align: center; padding: 4rem; color: var(--text-secondary);">
+                <p>No active chats found. Join a ride to start chatting!</p>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+    .ride-list {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    .ride-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px;
+        background: #F9FAFB;
+        border-radius: 16px;
+        text-decoration: none;
+        color: var(--text-main);
+        transition: all 0.2s ease;
+        border: 1px solid var(--divider);
+    }
+    .ride-item.unread {
+        background: white;
+        border-left: 4px solid var(--primary);
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+    .ride-item:hover {
+        transform: translateY(-2px);
+        background: white;
+        border-color: var(--primary);
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+    }
+    .ride-info h4 {
+        margin: 0 0 8px 0;
+        color: var(--text-main);
+    }
+    .date {
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        font-weight: 500;
+        background: white;
+        padding: 4px 10px;
+        border-radius: 20px;
+        border: 1px solid var(--divider);
+    }
+    .arrow {
+        color: var(--primary);
+        background: white;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        transition: background 0.2s;
+    }
+    .ride-item:hover .arrow {
+        background: var(--primary);
+        color: white;
+    }
+</style>
+
+<script>
+    // Auto Refresh Inbox
+    setInterval(() => {
+        fetch(window.location.href)
+            .then(response => response.text())
+            .then(html => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const newRideList = doc.querySelector('.ride-list');
+                const currentRideList = document.querySelector('.ride-list');
+                
+                if (newRideList && currentRideList && newRideList.innerHTML !== currentRideList.innerHTML) {
+                    currentRideList.innerHTML = newRideList.innerHTML;
+                }
+            })
+            .catch(err => console.error("Inbox refresh error:", err));
+    }, 10000); // 10 seconds poll for inbox
+</script>
+{% endblock %}

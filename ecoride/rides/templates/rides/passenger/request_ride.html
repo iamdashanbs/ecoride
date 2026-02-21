@@ -1,0 +1,520 @@
+{% extends 'rides/base.html' %}
+
+{% block extra_head %}
+<!-- Reusing styles from add_ride -->
+<style>
+    .request-grid {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 2rem;
+        height: calc(100vh - 140px);
+    }
+    .form-panel {
+        padding: 2rem;
+        background: var(--bg-card);
+        border-radius: var(--radius-main);
+        box-shadow: var(--shadow-card);
+        border: 1px solid rgba(0,0,0,0.02);
+        overflow-y: auto;
+        height: 100%;
+        box-sizing: border-box;
+    }
+    .map-panel {
+        height: 100%;
+        width: 100%;
+        border-radius: var(--radius-main);
+        overflow: hidden;
+        border: 1px solid rgba(0,0,0,0.02);
+        box-shadow: var(--shadow-card);
+    }
+    .input-group {
+        margin-bottom: 1.5rem;
+        position: relative;
+    }
+    
+    /* Modern Google-style Search Suggestions */
+    .autocomplete-items {
+        position: absolute;
+        border: none;
+        border-radius: 0 0 8px 8px;
+        z-index: 1000;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        max-height: 250px;
+        overflow-y: auto;
+        display: none; /* Hidden by default */
+    }
+    .autocomplete-items.active {
+        display: block;
+    }
+    .autocomplete-items div {
+        padding: 12px 16px;
+        cursor: pointer;
+        border-bottom: 1px solid #f3f4f6;
+        color: var(--text-main);
+        font-size: 0.95rem;
+        transition: background-color 0.15s ease;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .autocomplete-items div:last-child {
+        border-bottom: none;
+    }
+    .autocomplete-items div:hover {
+        background-color: #f3f4f6;
+    }
+    .place-icon {
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+    }
+
+    @media (max-width: 900px) {
+        .request-grid {
+            grid-template-columns: 1fr;
+            height: auto;
+        }
+        .map-panel {
+            height: 400px;
+            margin-top: 2rem;
+        }
+    }
+
+    /* TAG STYLES */
+    .datetime-tags-container {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    .dt-tag-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .dt-tag {
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 0.8rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: transform 0.1s, opacity 0.2s, background 0.2s;
+        border: 1px solid transparent;
+        user-select: none;
+    }
+    .dt-tag:active {
+        transform: scale(0.96);
+    }
+    .date-tag {
+        background: #ECFDF5;
+        color: var(--primary);
+    }
+    .date-tag:hover {
+        background: #D1FAE5;
+    }
+    .time-tag {
+        background: #F3F4F6;
+        color: var(--text-secondary);
+    }
+    .time-tag:hover {
+        background: #E5E7EB;
+        color: var(--text-main);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="request-grid">
+    <div class="form-panel">
+        <h2 style="color: var(--text-main); margin-top: 0; margin-bottom: 0.5rem; font-size: 1.5rem;">Request a Ride</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 2rem; font-size: 0.9rem;">Where do you want to go?</p>
+        
+        <form method="POST">
+            {% csrf_token %}
+            
+            <!-- Source Input -->
+            <div class="input-group relative">
+                <label>From</label>
+                {{ form.source }}
+                <!-- Hidden inputs for Start Lat/Lng -->
+                <input type="hidden" name="source_lat" id="source_lat">
+                <input type="hidden" name="source_lng" id="source_lng">
+                
+                <button type="button" id="use-current-location" style="position: absolute; right: 10px; top: 35px; background: none; border: none; cursor: pointer; font-size: 1.2rem;" title="Use Current Location">📍</button>
+                <div id="start-list" class="autocomplete-items"></div>
+            </div>
+
+            <!-- Destination Input -->
+            <div class="input-group relative">
+                <label>To</label>
+                {{ form.destination }}
+                <!-- Hidden inputs for End Lat/Lng -->
+                <input type="hidden" name="destination_lat" id="destination_lat">
+                <input type="hidden" name="destination_lng" id="destination_lng">
+                
+                <div id="end-list" class="autocomplete-items"></div>
+            </div>
+
+            <div class="row" style="display: flex; gap: 15px;">
+                <div class="input-group" style="flex: 2;">
+                    <label>When?</label>
+                    <div class="datetime-tags-container">
+                        <!-- Date Tags -->
+                        <div class="dt-tag-row">
+                            <span class="dt-tag date-tag" onclick="setDate('today')" title="Set to Today">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                Today
+                            </span>
+                            <span class="dt-tag date-tag" onclick="setDate('tomorrow')" title="Set to Tomorrow">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                Tomorrow
+                            </span>
+                        </div>
+                        <!-- Time Tags -->
+                        <div class="dt-tag-row">
+                             <span class="dt-tag time-tag" onclick="setTime('morning')" title="09:00 AM">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                Morning
+                            </span>
+                            <span class="dt-tag time-tag" onclick="setTime('afternoon')" title="01:00 PM">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                Afternoon
+                            </span>
+                            <span class="dt-tag time-tag" onclick="setTime('evening')" title="06:00 PM">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                Evening
+                            </span>
+                            <span class="dt-tag time-tag" onclick="setTime('now')" title="Current Time">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                Now
+                            </span>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="date" id="split-date" class="form-control" style="flex: 1;" required>
+                        <input type="time" id="split-time" class="form-control" style="flex: 1;" required>
+                    </div>
+                    <div style="display:none;">
+                        {{ form.date_time }}
+                    </div>
+                </div>
+                <div class="input-group" style="flex: 1;">
+                    <label>Seats</label>
+                    {{ form.seats_needed }}
+                </div>
+            </div>
+
+            <div id="cost-display" style="margin-top: 1rem; padding: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; color: #166534; display: none;">
+                <strong>Estimated Cost: </strong> <span id="estimated-cost-value">--</span>
+                <br>
+                <small id="distance-value" style="color: #15803d;"></small>
+            </div>
+
+            {{ form.estimated_cost }}
+
+            <button type="submit" class="btn-primary" style="width: 100%; margin-top: 1rem; padding: 16px; font-size: 1rem;">Post Request</button>
+        </form>
+    </div>
+
+    <div id="map" class="map-panel"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    // --- 1. Map Initialization (Leaflet) ---
+    var map = L.map('map').setView([12.9716, 77.5946], 12); // Default to Bangalore
+    
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        maxZoom: 19
+    }).addTo(map);
+
+    // Markers & Routing
+    var startMarker = null;
+    var endMarker = null;
+    var routeControl = null;
+
+    var greenIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    var redIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    // --- 2. Nominatim Address Search Logic ---
+    
+    const startInput = document.querySelector('input[name="source"]');
+    const endInput = document.querySelector('input[name="destination"]');
+    const startList = document.getElementById('start-list');
+    const endList = document.getElementById('end-list');
+
+    // Debounce Function (500ms delay)
+    function debounce(func, delay = 500) {
+        let timer;
+        return function (...args) {
+            clearTimeout(timer);
+            timer = setTimeout(() => func.apply(this, args), delay);
+        };
+    }
+
+    // Fetch from Nominatim API
+    async function searchAddress(query) {
+        if (!query || query.length < 3) return [];
+        
+        // Bounded to Bangalore (approx viewbox)
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=in&viewbox=77.3,13.2,77.8,12.7&bounded=1&limit=5`;
+        
+        try {
+            const response = await fetch(url, {
+                headers: {
+                    // Generic User-Agent as requested (Note: Browsers might override this, but we try)
+                    'Accept-Language': 'en-US,en;q=0.9'
+                }
+            });
+            if (!response.ok) throw new Error('Network response was not ok');
+            return await response.json();
+        } catch (error) {
+            console.error("Nominatim Fetch Error:", error);
+            return [];
+        }
+    }
+
+    // Setup Autocomplete for an Input
+    function setupAutocomplete(inputElement, listElement, latFieldId, lngFieldId, isStart) {
+        
+        inputElement.addEventListener('input', debounce(async function() {
+            const query = this.value;
+            listElement.innerHTML = ''; // Clear previous
+            listElement.classList.remove('active');
+
+            if (query.length < 3) return;
+
+            const results = await searchAddress(query);
+            
+            if (results.length > 0) {
+                listElement.classList.add('active');
+                
+                results.forEach(place => {
+                    const item = document.createElement('div');
+                    // Format valid display name
+                    const displayName = place.display_name; 
+                    const shortName = displayName.split(',')[0];
+                    
+                    item.innerHTML = `<span class="place-icon">📍</span> <div><strong>${shortName}</strong><br><small style="color:#6b7280; font-size:0.8em;">${displayName}</small></div>`;
+                    
+                    item.addEventListener('click', function(e) {
+                        e.stopPropagation(); // Prevent document click from closing immediately
+                        
+                        // 1. Fill Input
+                        inputElement.value =displayName;
+                        
+                        // 2. Hide List
+                        listElement.innerHTML = '';
+                        listElement.classList.remove('active');
+                        
+                        // 3. Fill Hidden Lat/Lng
+                        const lat = parseFloat(place.lat);
+                        const lng = parseFloat(place.lon);
+                        
+                        if(document.getElementById(latFieldId)) document.getElementById(latFieldId).value = lat;
+                        if(document.getElementById(lngFieldId)) document.getElementById(lngFieldId).value = lng;
+                        
+                        // 4. Update Map & Marker
+                        updateMapMarker(lat, lng, isStart);
+                    });
+                    
+                    listElement.appendChild(item);
+                });
+            }
+        }));
+
+        // Hide when clicking outside
+        document.addEventListener('click', function(e) {
+            if (e.target !== inputElement) {
+                listElement.classList.remove('active');
+            }
+        });
+    }
+
+    // --- 3. Leaflet Integration ---
+    
+    function updateMapMarker(lat, lng, isStart) {
+        const latlng = [lat, lng];
+        
+        if (isStart) {
+            if (startMarker) map.removeLayer(startMarker);
+            startMarker = L.marker(latlng, {icon: greenIcon}).addTo(map);
+            map.setView(latlng, 14); // Pan to start
+        } else {
+            if (endMarker) map.removeLayer(endMarker);
+            endMarker = L.marker(latlng, {icon: redIcon}).addTo(map);
+            // Don't pan strictly to end, try to fit bounds
+        }
+
+        // 5. Fit Bounds / Draw Route
+        if (startMarker && endMarker) {
+            const group = new L.featureGroup([startMarker, endMarker]);
+            map.fitBounds(group.getBounds().pad(0.1));
+            calculateAndDrawRoute();
+        } else if (!isStart && endMarker) {
+             map.setView(latlng, 14);
+        }
+    }
+
+    function calculateAndDrawRoute() {
+        if (!startMarker || !endMarker) return;
+        if (routeControl) map.removeControl(routeControl);
+        
+        routeControl = L.Routing.control({
+            waypoints: [
+                L.latLng(startMarker.getLatLng()),
+                L.latLng(endMarker.getLatLng())
+            ],
+            lineOptions: { styles: [{color: '#10B981', opacity: 0.8, weight: 6}] },
+            createMarker: function() { return null; },
+            show: false,
+            addWaypoints: false,
+            router: L.Routing.osrmv1({
+                serviceUrl: 'https://router.project-osrm.org/route/v1'
+            })
+        }).on('routesfound', function(e) {
+            var routes = e.routes;
+            var summary = routes[0].summary;
+            var distanceKm = (summary.totalDistance / 1000).toFixed(1);
+            
+            // Cost calculation: Base 40 + (12 * Distance)
+            var cost = Math.round(40 + (parseFloat(distanceKm) * 12));
+            
+            const display = document.getElementById('cost-display');
+            display.style.display = 'block';
+            document.getElementById('estimated-cost-value').innerText = '₹' + cost;
+            document.getElementById('distance-value').innerText = `Distance: ${distanceKm} km`;
+
+            // Update hidden input
+            const costInput = document.querySelector('input[name="estimated_cost"]');
+            if(costInput) costInput.value = cost;
+        }).addTo(map);
+    }
+
+    // Initialize Autocomplete
+    if (startInput) setupAutocomplete(startInput, startList, 'source_lat', 'source_lng', true);
+    if (endInput) setupAutocomplete(endInput, endList, 'destination_lat', 'destination_lng', false);
+
+    
+    // --- Current Location Logic ---
+    const locationBtn = document.getElementById('use-current-location');
+    if(locationBtn){
+        locationBtn.addEventListener('click', () => {
+             if (navigator.geolocation) {
+                locationBtn.innerHTML = '⌛';
+                navigator.geolocation.getCurrentPosition(async position => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    // Reverse Geocode for Display Name
+                    try {
+                        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                        const data = await response.json();
+                        if (data && data.display_name && startInput) {
+                            startInput.value = data.display_name;
+                        }
+                    } catch(e) { console.error(e); }
+
+                    // Set Hidden Fields
+                    if(document.getElementById('source_lat')) document.getElementById('source_lat').value = lat;
+                    if(document.getElementById('source_lng')) document.getElementById('source_lng').value = lng;
+                    
+                    // Update Map
+                    updateMapMarker(lat, lng, true);
+                    locationBtn.innerHTML = '📍';
+
+                }, () => {
+                    alert("Geolocation failed.");
+                    locationBtn.innerHTML = '📍';
+                });
+            }
+        });
+    }
+
+    // --- Date/Time Logic (Same as before) ---
+    const hiddenInput = document.getElementById('id_date_time') || document.querySelector('input[name="date_time"]');
+    const dateInput = document.getElementById('split-date');
+    const timeInput = document.getElementById('split-time');
+
+    function updateHidden() {
+        if(dateInput.value && timeInput.value) {
+            hiddenInput.value = `${dateInput.value}T${timeInput.value}`;
+        }
+    }
+    
+    // Set default date/time on load if empty
+    if(hiddenInput && !hiddenInput.value) {
+         setDate('today');
+         setTime('now');
+    }
+
+    // Listeners
+    if(dateInput) dateInput.addEventListener('change', updateHidden);
+    if(timeInput) timeInput.addEventListener('change', updateHidden);
+
+    function setDate(day) {
+        const now = new Date();
+        let targetDate = new Date();
+        
+        if (day === 'tomorrow') {
+            targetDate.setDate(now.getDate() + 1);
+        }
+        
+        const yyyy = targetDate.getFullYear();
+        const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+        const dd = String(targetDate.getDate()).padStart(2, '0');
+        
+        if(dateInput) {
+            dateInput.value = `${yyyy}-${mm}-${dd}`;
+            updateHidden();
+        }
+    }
+
+    function setTime(period) {
+        let timeStr = "";
+        const now = new Date();
+        
+        if (period === 'morning') timeStr = "09:00";
+        else if (period === 'afternoon') timeStr = "13:00";
+        else if (period === 'evening') timeStr = "18:00";
+        else if (period === 'now') {
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            timeStr = `${hh}:${min}`;
+        }
+        
+        if(timeInput) {
+            timeInput.value = timeStr;
+            updateHidden();
+        }
+    }
+    
+    // Disable autocomplete on all inputs
+    document.querySelectorAll('input').forEach(input => input.setAttribute('autocomplete', 'off'));
+
+</script>
+{% endblock %}

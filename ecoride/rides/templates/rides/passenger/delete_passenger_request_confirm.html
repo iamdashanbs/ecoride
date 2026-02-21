@@ -1,0 +1,25 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 4rem auto;">
+    <div class="eco-card" style="padding: 2.5rem; text-align: center;">
+        <h2 style="color: var(--text-main); margin-top: 0;">Cancel Ride Request?</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 2rem;">
+            Are you sure you want to delete your request from <strong>{{ req.source }}</strong> to <strong>{{ req.destination }}</strong>?
+            <br>
+            This action cannot be undone.
+        </p>
+
+        <form method="POST">
+            {% csrf_token %}
+            <div style="display: flex; gap: 15px; justify-content: center;">
+                <a href="{% url 'my_requests' %}" style="padding: 12px 24px; border: 1px solid var(--divider); border-radius: 12px; text-decoration: none; color: var(--text-main); font-weight: 600;">Keep Request</a>
+                <button type="submit" style="padding: 12px 24px; background: var(--danger); color: white; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    Yes, Delete
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

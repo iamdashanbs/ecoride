@@ -1,0 +1,188 @@
+{% extends 'rides/base.html' %}
+
+{% block extra_head %}
+<style>
+    /* TAG STYLES */
+    .datetime-tags-container {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    .dt-tag-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .dt-tag {
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 0.8rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: transform 0.1s, opacity 0.2s, background 0.2s;
+        border: 1px solid transparent;
+        user-select: none;
+    }
+    .dt-tag:active {
+        transform: scale(0.96);
+    }
+    .date-tag {
+        background: #ECFDF5;
+        color: var(--primary);
+    }
+    .date-tag:hover {
+        background: #D1FAE5;
+    }
+    .time-tag {
+        background: #F3F4F6;
+        color: var(--text-secondary);
+    }
+    .time-tag:hover {
+        background: #E5E7EB;
+        color: var(--text-main);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 2rem auto; padding: 2.5rem; background: var(--bg-card); border-radius: 20px; box-shadow: var(--shadow-card);">
+    <h2 style="font-size: 1.8rem; margin-bottom: 2rem; color: var(--text-main); font-weight: 700;">Edit Ride</h2>
+    
+    <form method="post" class="needs-validation" novalidate>
+        {% csrf_token %}
+        
+        <!-- Assuming form is RideForm which likely has start_location, end_location, departure_time, vehicle_type, seats etc -->
+        <div class="form-group">
+            <label for="{{ form.start_location.id_for_label }}">Starting Point</label>
+            {{ form.start_location }}
+            {% if form.start_location.errors %}<div style="color:red; font-size:0.8rem;">{{ form.start_location.errors }}</div>{% endif %}
+        </div>
+        
+        <div class="form-group">
+             <label for="{{ form.end_location.id_for_label }}">Destination</label>
+            {{ form.end_location }}
+             {% if form.end_location.errors %}<div style="color:red; font-size:0.8rem;">{{ form.end_location.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.departure_time.id_for_label }}">Date & Time</label>
+            <div class="datetime-tags-container">
+                <!-- Date Tags -->
+                <div class="dt-tag-row">
+                    <span class="dt-tag date-tag" onclick="setDate('today')" title="Set to Today">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        Today
+                    </span>
+                    <span class="dt-tag date-tag" onclick="setDate('tomorrow')" title="Set to Tomorrow">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        Tomorrow
+                    </span>
+                </div>
+                <!-- Time Tags -->
+                <div class="dt-tag-row">
+                     <span class="dt-tag time-tag" onclick="setTime('morning')" title="09:00 AM">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        Morning
+                    </span>
+                    <span class="dt-tag time-tag" onclick="setTime('afternoon')" title="01:00 PM">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        Afternoon
+                    </span>
+                    <span class="dt-tag time-tag" onclick="setTime('evening')" title="06:00 PM">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        Evening
+                    </span>
+                    <span class="dt-tag time-tag" onclick="setTime('now')" title="Current Time">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        Now
+                    </span>
+                </div>
+            </div>
+             {{ form.departure_time }}
+             {% if form.departure_time.errors %}<div style="color:red; font-size:0.8rem;">{{ form.departure_time.errors }}</div>{% endif %}
+        </div>
+        
+        <div class="form-group">
+             <label for="{{ form.available_seats.id_for_label }}">Seats Available</label>
+             {{ form.available_seats }}
+        </div>
+        
+         <div class="form-group">
+             <label for="{{ form.total_trip_cost.id_for_label }}">Total Trip Cost (₹)</label>
+             {{ form.total_trip_cost }}
+        </div>
+        
+        <div class="form-group">
+             <label for="{{ form.vehicle_type.id_for_label }}">Vehicle Type</label>
+             {{ form.vehicle_type }}
+        </div>
+
+        <div class="form-group">
+             <label for="{{ form.vehicle_number.id_for_label }}">Vehicle Number</label>
+             {{ form.vehicle_number }}
+        </div>
+
+        <div style="display: flex; gap: 15px; margin-top: 2rem;">
+            <button type="submit" class="btn-primary" style="flex: 1;">Save Changes</button>
+            <a href="{% url 'manage_rides' %}" class="btn-primary" style="flex: 1; background: #E5E7EB; color: #374151;">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Date/Time Tags Helper
+    function setDate(day) {
+        let input = document.getElementById('id_departure_time');
+        if(!input) input = document.querySelector('input[name="departure_time"]');
+        if(!input) return;
+
+        let current = input.value ? new Date(input.value) : new Date();
+        const now = new Date();
+        
+        if (isNaN(current.getTime())) current = new Date();
+
+        if (day === 'today') {
+            current.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+        } else if (day === 'tomorrow') {
+            const tmrw = new Date(now);
+            tmrw.setDate(tmrw.getDate() + 1);
+            current.setFullYear(tmrw.getFullYear(), tmrw.getMonth(), tmrw.getDate());
+        }
+        
+        const tzOffset = current.getTimezoneOffset() * 60000;
+        const localISOTime = (new Date(current - tzOffset)).toISOString().slice(0, 16);
+        input.value = localISOTime;
+    }
+
+    function setTime(period) {
+        let input = document.getElementById('id_departure_time');
+        if(!input) input = document.querySelector('input[name="departure_time"]');
+        if(!input) return;
+
+        let current = input.value ? new Date(input.value) : new Date();
+        const now = new Date();
+        
+        if (isNaN(current.getTime())) current = new Date();
+
+        if (period === 'morning') {
+            current.setHours(9, 0, 0, 0);
+        } else if (period === 'afternoon') {
+            current.setHours(13, 0, 0, 0);
+        } else if (period === 'evening') {
+            current.setHours(18, 0, 0, 0);
+        } else if (period === 'now') {
+            current.setHours(now.getHours(), now.getMinutes());
+        }
+
+        const tzOffset = current.getTimezoneOffset() * 60000;
+        const localISOTime = (new Date(current - tzOffset)).toISOString().slice(0, 16);
+        input.value = localISOTime;
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends 'rides/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="zero-gravity" style="text-align: center; margin-top: 4rem; margin-bottom: 4rem;">
+    <h1 style="font-size: 4rem; color: rgba(16, 15, 15, 0.826); text-shadow: 0 0 20px var(--neon-cyan); margin-bottom: 0.5rem;">
+        ECO<span style="color: var(--neon-purple)">RIDE</span>
+    </h1>
+    <p style="font-size: 1.5rem; color: #aaa; letter-spacing: 2px;">THE FUTURE OF URBAN MOBILITY</p>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; max-width: 1000px; margin: 0 auto;">
+    
+    <!-- PILOT / DRIVER SECTION -->
+    <div class="glass-card" style="padding: 3rem; text-align: center; border: 1px solid var(--neon-purple); box-shadow: 0 0 20px rgba(188, 19, 254, 0.2);">
+        <h2 style="color: var(--neon-purple); font-size: 2rem; margin-bottom: 1rem;">PILOT RECRUITMENT</h2>
+        <p style="color: #ccc; margin-bottom: 2rem;">
+            Commencing Transport Protocols. Monetize your journey. 
+            Earn credits securely via atomic transactions.
+        </p>
+        
+        <ul style="text-align: left; color: #888; margin-bottom: 2rem; font-size: 0.9rem;">
+            <li>✅ Set your own route & pricing</li>
+            <li>✅ Atomic Wallet Security</li>
+            <li>✅ Detailed Holographic Metrics</li>
+        </ul>
+
+        {% if user.is_authenticated %}
+            <a href="{% url 'offer_ride' %}" class="btn-cyber btn-switch" style="display: block; width: 100%; text-decoration: none;">
+                OFFER RIDE >
+            </a>
+        {% else %}
+            <a href="{% url 'login' %}" class="btn-cyber btn-switch" style="display: block; width: 100%; text-decoration: none;">
+                INITIALIZE PILOT SEQ
+            </a>
+        {% endif %}
+    </div>
+
+    <!-- PASSENGER SECTION -->
+    <div class="glass-card" style="padding: 3rem; text-align: center; border: 1px solid var(--neon-cyan); box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);">
+        <h2 style="color: var(--neon-cyan); font-size: 2rem; margin-bottom: 1rem;">PASSENGER ACCESS</h2>
+        <p style="color: #ccc; margin-bottom: 2rem;">
+            Secure a seat on the network. Real-time tracking and verified pilots.
+            Seamless comms link initiated.
+        </p>
+        
+        <ul style="text-align: left; color: #888; margin-bottom: 2rem; font-size: 0.9rem;">
+            <li>✅ Verified Pilot Identifiers</li>
+            <li>✅ Instant Route Calculation</li>
+            <li>✅ Encrypted Comms Channel</li>
+        </ul>
+
+        {% if user.is_authenticated %}
+            <a href="{% url 'find_ride' %}" class="btn-cyber" style="display: block; width: 100%; text-decoration: none;">
+                FIND RIDE >
+            </a>
+        {% else %}
+            <a href="{% url 'signup' %}" class="btn-cyber" style="display: block; width: 100%; text-decoration: none;">
+                JOIN NETWORK
+            </a>
+        {% endif %}
+    </div>
+
+</div>
+
+<div style="text-align: center; margin-top: 5rem;">
+    <div style="color: #555; font-size: 0.8rem; letter-spacing: 1px;">SYSTEM STATUS: ONLINE | SERVER: ASIA-SOUTH-1</div>
+</div>
+{% endblock %}

@@ -1,0 +1,283 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div style="max-width: 1200px; margin: 0 auto;">
+    
+    <!-- SEARCH & FILTER BAR -->
+    <div class="eco-card" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <h2 style="color: var(--text-main); margin-top: 0; margin-bottom: 1.5rem; font-size: 1.25rem;">Find a Ride</h2>
+        <form method="GET" style="display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-end;">
+            <input type="hidden" name="lat" id="search-lat">
+            <input type="hidden" name="lng" id="search-lng">
+            <div style="flex: 2; position: relative;">
+                <label>From</label>
+                {{ form.start_location }}
+                <button type="button" id="search-location-btn" style="position: absolute; right: 10px; top: 35px; background: none; border: none; cursor: pointer; font-size: 1.2rem;" title="Use Current Location">📍</button>
+            </div>
+            <div style="flex: 2;">
+                <label>To</label>
+                {{ form.end_location }}
+            </div>
+            <div style="flex: 1;">
+                <label>Vehicle</label>
+                {{ form.vehicle_type }}
+            </div>
+            <button type="submit" class="btn-primary" style="height: 50px; display: flex; align-items: center; justify-content: center; min-width: 120px;">Search</button>
+        </form>
+    </div>
+
+    <!-- RESULTS GRID -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem;">
+        {% for ride in rides %}
+        <div class="eco-card" style="padding: 1.5rem; transition: transform 0.2s;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
+                <div style="display: flex; gap: 8px;">
+                    <span style="background: #ECFDF5; color: var(--primary); padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        {{ ride.departure_time|date:"M d" }}
+                    </span>
+                    <span style="background: #F3F4F6; color: var(--text-secondary); padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        {{ ride.departure_time|date:"H:i" }}
+                    </span>
+                </div>
+                <span style="background: rgba(16, 185, 129, 0.1); padding: 4px 12px; border-radius: 20px; color: var(--primary); font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">
+                    {{ ride.get_vehicle_type_display }}
+                </span>
+            </div>
+
+            <h3 style="margin: 0.5rem 0; font-size: 1.1rem; color: var(--text-main); font-weight: 600;">{{ ride.start_location|truncatechars:25 }}</h3>
+            <div style="color: var(--text-secondary); font-size: 1.2rem; line-height: 1; margin-left: 5px;">↓</div>
+            <h3 style="margin: 0.5rem 0; font-size: 1.1rem; color: var(--text-main); font-weight: 600;">{{ ride.end_location|truncatechars:25 }}</h3>
+
+            <div style="margin: 1.5rem 0; display: flex; gap: 12px; align-items: center;">
+                <div style="width: 40px; height: 40px; background: #F3F4F6; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text-main); font-weight: 700; border: 1px solid var(--divider);">
+                    {{ ride.driver.username|first|upper }}
+                </div>
+                <div>
+                    <div style="color: var(--text-main); font-weight: 600; font-size: 0.95rem;">{{ ride.driver.username }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.85rem;">Rating: 4.8 ★</div>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--divider);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="font-size: 0.9rem; color: var(--text-secondary);">Total Trip Cost:</div>
+                    <div style="font-weight: 600;">₹{{ ride.total_trip_cost }}</div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="font-size: 0.9rem; color: var(--text-secondary);">Your Share (Est):</div>
+                    <div style="font-size: 1.5rem; color: var(--text-main); font-weight: 700;">
+                        {% if ride.current_price_per_seat > 0 %}
+                            ₹{{ ride.current_price_per_seat }}
+                        {% else %}
+                            ₹{{ ride.total_trip_cost }}
+                        {% endif %}
+                    </div>
+                </div>
+                {% if ride.driver != request.user %}
+                <button onclick="openOfferModal('{{ ride.id }}', '{{ ride.current_price_per_seat|default:ride.total_trip_cost }}')" class="btn-primary" style="padding: 10px 20px; font-size: 0.9rem; margin-top: 10px; width: 100%;">Book Ride</button>
+                {% else %}
+                <a href="{% url 'edit_ride' ride.id %}" class="btn-primary" style="display: block; text-align: center; padding: 10px 20px; font-size: 0.9rem; margin-top: 10px; width: 100%; background-color: #6B7280; border-color: #6B7280; text-decoration: none;">Manage Ride</a>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div style="grid-column: 1/-1; text-align: center; padding: 4rem; color: var(--text-secondary);">
+            No rides found for this route. try changing filters?
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+
+<!-- BOOKING MODAL -->
+<div id="offerModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(4px); z-index: 1000; justify-content: center; align-items: center;">
+    <div class="eco-card" style="width: 450px; padding: 2.5rem; position: relative;">
+        <span onclick="document.getElementById('offerModal').style.display='none'" style="position: absolute; top: 20px; right: 25px; cursor: pointer; font-size: 1.5rem; color: var(--text-secondary);">×</span>
+        
+        <h3 style="color: var(--text-main); margin-top: 0; font-size: 1.5rem;">Book Seat</h3>
+        <p style="color: var(--text-secondary); margin-bottom: 2rem;">Price per seat: <span id="modalAskingPrice" style="color: var(--primary); font-weight: 700;"></span></p>
+        
+        <form id="offerForm" method="POST" action="">
+            {% csrf_token %}
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">Seats Needed</label>
+                <input type="number" name="seats_needed" class="form-control" min="1" value="1" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #E5E7EB;">
+            </div>
+
+            <div style="margin-bottom: 1.5rem; position: relative;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">Pickup Location</label>
+                <input type="text" name="pickup_location" id="pickup_location_input" class="form-control" autocomplete="off" placeholder="Enter pickup address" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #E5E7EB; padding-right: 40px;">
+                <div id="pickup_suggestions" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #E5E7EB; border-radius: 8px; max-height: 200px; overflow-y: auto; z-index: 1001; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-top: 4px;"></div>
+                <input type="hidden" name="pickup_lat" id="pickup_lat_input">
+                <input type="hidden" name="pickup_lng" id="pickup_lng_input">
+                <button type="button" id="modal-location-btn" style="position: absolute; right: 10px; top: 35px; background: none; border: none; cursor: pointer; font-size: 1.2rem;" title="Use Current Location">📍</button>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 600;">Payment Method</label>
+                <select name="payment_method" class="form-control" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #E5E7EB;">
+                    <option value="WALLET">UPI / Wallet</option>
+                    <option value="CASH">Cash</option>
+                </select>
+            </div>
+            
+            <button type="submit" class="btn-primary" style="width: 100%; padding: 14px;">Confirm Booking</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openOfferModal(rideId, askingPrice) {
+        // Set modal to flex to align center
+        const modal = document.getElementById('offerModal');
+        modal.style.display = 'flex';
+        document.getElementById('modalAskingPrice').innerText = '₹' + askingPrice;
+        
+        // Use Django URL pattern if possible or hardcode if JS
+        // Since we are inside a loop in HTML, we can't easily generate the URL in JS for each without data attributes.
+        // But here we construct it.
+        const form = document.getElementById('offerForm');
+        form.action = "/request-ride/" + rideId + "/";
+    }
+    
+    // Close modal when clicking outside
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+        if (event.target == document.getElementById('offerModal')) {
+            document.getElementById('offerModal').style.display = "none";
+        }
+    }
+
+    // Live Location Script for Navbar Search
+    const searchLocBtn = document.getElementById('search-location-btn');
+    if(searchLocBtn) {
+        searchLocBtn.addEventListener('click', function() {
+            const btn = this;
+            if (navigator.geolocation) {
+                 btn.innerHTML = '⌛';
+                 navigator.geolocation.getCurrentPosition(async position => {
+                     const lat = position.coords.latitude;
+                     const lng = position.coords.longitude;
+                     
+                     try {
+                         const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                         const data = await response.json();
+                         const input = document.querySelector('input[name="start_location"]');
+                         if(input) input.value = data.display_name;
+                     } catch (e) {
+                         console.error(e);
+                         alert("Could not get address.");
+                     }
+                     btn.innerHTML = '📍';
+                 }, error => {
+                     console.error(error);
+                     btn.innerHTML = '📍';
+                     alert("Location access denied or error.");
+                 });
+            } else {
+                alert("Geolocation not supported.");
+            }
+        });
+    }
+
+    // Modal Pickup Location Script
+    const modalLocBtn = document.getElementById('modal-location-btn');
+    if(modalLocBtn) {
+        modalLocBtn.addEventListener('click', function() {
+            const btn = this;
+            if (navigator.geolocation) {
+                 btn.innerHTML = '⌛';
+                 navigator.geolocation.getCurrentPosition(async position => {
+                     const lat = position.coords.latitude;
+                     const lng = position.coords.longitude;
+                     
+                     document.getElementById('pickup_lat_input').value = lat;
+                     document.getElementById('pickup_lng_input').value = lng;
+                     
+                     try {
+                         const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                         const data = await response.json();
+                         const input = document.getElementById('pickup_location_input');
+                         if(input) input.value = data.display_name;
+                     } catch (e) {
+                         console.error(e);
+                         alert("Could not get address.");
+                     }
+                     btn.innerHTML = '📍';
+                 }, error => {
+                     console.error(error);
+                     btn.innerHTML = '📍';
+                     alert("Location access denied or error.");
+                 });
+            } else {
+                alert("Geolocation not supported.");
+            }
+        });
+    }
+
+    // Modal Autocomplete Logic
+    const pickupInput = document.getElementById('pickup_location_input');
+    const suggestionsContainer = document.getElementById('pickup_suggestions');
+    let debounceTimer;
+
+    if (pickupInput) {
+        pickupInput.addEventListener('input', function() {
+            clearTimeout(debounceTimer);
+            const query = this.value.trim();
+            
+            if (query.length < 3) {
+                suggestionsContainer.style.display = 'none';
+                return;
+            }
+            
+            debounceTimer = setTimeout(async () => {
+                try {
+                    // Bangalore bounds viewbox roughly: 77.4 - 77.8, 12.8 - 13.1 for relevance if desired
+                    // using standard nominatim without strict bounds for now
+                    const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&countrycodes=in`);
+                    const data = await response.json();
+                    
+                    if (data && data.length > 0) {
+                        suggestionsContainer.innerHTML = '';
+                        data.forEach(place => {
+                            const div = document.createElement('div');
+                            div.style.padding = '10px 15px';
+                            div.style.cursor = 'pointer';
+                            div.style.borderBottom = '1px solid #F3F4F6';
+                            div.innerHTML = `<div style="font-weight: 600; color: var(--text-main); font-size: 0.95rem;">${place.display_name.split(',')[0]}</div>
+                                             <div style="font-size: 0.8rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${place.display_name}</div>`;
+                            
+                            div.addEventListener('mouseover', () => { div.style.background = '#F3F4F6'; });
+                            div.addEventListener('mouseout', () => { div.style.background = 'white'; });
+                            
+                            div.addEventListener('click', () => {
+                                pickupInput.value = place.display_name;
+                                document.getElementById('pickup_lat_input').value = place.lat;
+                                document.getElementById('pickup_lng_input').value = place.lon;
+                                suggestionsContainer.style.display = 'none';
+                            });
+                            
+                            suggestionsContainer.appendChild(div);
+                        });
+                        suggestionsContainer.style.display = 'block';
+                    } else {
+                        suggestionsContainer.innerHTML = '<div style="padding: 10px 15px; color: var(--text-secondary); font-size: 0.9rem;">No locations found</div>';
+                        suggestionsContainer.style.display = 'block';
+                    }
+                } catch (e) {
+                    console.error("Autocomplete fetch error:", e);
+                }
+            }, 400); // 400ms debounce
+        });
+        
+        // Hide on click outside
+        document.addEventListener('click', function(e) {
+            if (e.target !== pickupInput && e.target !== suggestionsContainer && !suggestionsContainer.contains(e.target)) {
+                suggestionsContainer.style.display = 'none';
+            }
+        });
+    }
+</script>
+{% endblock %}

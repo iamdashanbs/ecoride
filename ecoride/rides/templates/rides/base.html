@@ -1,0 +1,702 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoRide | Sustainable Mobility</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    
+    <style>
+        :root {
+            /* Eco Stream Theme Variables */
+            --bg-body: #F0FDF4;       /* Very light mint background */
+            --bg-sidebar: #064E3B;    /* Deep Forest Green */
+            --bg-card: #FFFFFF;
+            
+            --text-main: #111827;     /* Almost Black */
+            --text-secondary: #6B7280; /* Cool Gray */
+            --text-sidebar: #A7F3D0;  /* Mint 200 */
+            
+            --primary: #10B981;       /* Emerald 500 */
+            --primary-hover: #059669; /* Emerald 600 */
+            --danger: #EF4444;
+            --success: #10B981;
+            
+            --divider: #E5E7EB;
+            --radius-main: 24px;      /* Softer, more organic corners */
+            --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: 'DM Sans', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            width: 260px;
+            background: var(--bg-sidebar);
+            padding: 2.5rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2.5rem;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: white;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 1rem;
+            padding-left: 10px;
+        }
+        
+        .brand span {
+            color: var(--primary);
+        }
+
+        .nav-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .nav-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.4);
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+            padding-left: 15px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 14px 20px;
+            text-decoration: none;
+            color: var(--text-sidebar);
+            border-radius: 16px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        .nav-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            color: white;
+        }
+        
+        .nav-item.active {
+            background-color: var(--primary);
+            color: white;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+            font-weight: 700;
+        }
+
+        /* Main Content Area */
+        .main-content {
+            flex: 1;
+            padding: 0; /* Remove padding to allow header to span full width if needed, but we'll add it to container */
+            overflow-y: auto;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .main-container {
+            padding: 2.5rem;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.5px;
+        }
+        
+        .page-subtitle {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-top: 5px;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: var(--bg-card);
+            padding: 8px 16px; /* Pill shape */
+            border-radius: 100px;
+            box-shadow: var(--shadow-card);
+            border: 1px solid var(--divider);
+        }
+        
+        .wallet-pill {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--primary);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        /* Card Style */
+        .eco-card {
+            background: var(--bg-card);
+            border-radius: var(--radius-main);
+            box-shadow: var(--shadow-card);
+            border: 1px solid rgba(0,0,0,0.02);
+            overflow: hidden; 
+        }
+
+        /* Buttons */
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            padding: 12px 28px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px rgba(16, 185, 129, 0.2);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 8px rgba(16, 185, 129, 0.3);
+        }
+        
+        /* Inputs & Forms */
+        input, select, textarea {
+            width: 100%;
+            padding: 14px 16px;
+            background: #F9FAFB;
+            border: 1px solid #E5E7EB;
+            border-radius: 12px;
+            color: var(--text-main);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.2s;
+            box-sizing: border-box;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            background: white;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        /* Floating Chat Button */
+        .fab-chat {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            width: 64px;
+            height: 64px;
+            background: var(--primary);
+            border-radius: 20px; /* Squircle */
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 1000;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+        
+        .fab-chat:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 35px rgba(16, 185, 129, 0.5);
+        }
+
+        /* Messages */
+        .alert-message {
+            background: white;
+            border-left: 4px solid var(--primary);
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            align-items: center;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+        }
+
+        /* SOS Button */
+        .fab-sos {
+            position: fixed;
+            bottom: 120px; /* Above chat button */
+            right: 40px;
+            width: 64px;
+            height: 64px;
+            background: var(--danger);
+            border-radius: 50%;
+            box-shadow: 0 10px 25px rgba(239, 68, 68, 0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 1000;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 4px solid rgba(255,255,255,0.2);
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-decoration: none;
+            cursor: pointer;
+            animation: pulse-red 2s infinite;
+        }
+        
+        .fab-sos:hover {
+            transform: scale(1.1);
+            box-shadow: 0 15px 35px rgba(239, 68, 68, 0.6);
+        }
+
+        @keyframes pulse-red {
+            0% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 20px rgba(239, 68, 68, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
+        /* Collapsed Sidebar Styles */
+        .sidebar {
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .sidebar.collapsed {
+            width: 88px;
+            padding: 2.5rem 0.75rem;
+        }
+
+        .sidebar-toggle {
+            position: absolute;
+            top: 28px;
+            right: -12px;
+            width: 26px;
+            height: 26px;
+            background: white;
+            border: 1px solid var(--divider);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 100;
+            color: var(--text-secondary);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            outline: none;
+        }
+        
+        .sidebar-toggle:hover {
+            color: var(--primary);
+            border-color: var(--primary);
+            transform: scale(1.1);
+        }
+
+        .sidebar.collapsed .sidebar-toggle {
+            transform: rotate(180deg);
+        }
+
+        /* Hide text in collapsed mode */
+        .sidebar.collapsed .brand-text,
+        .sidebar.collapsed .nav-label,
+        .sidebar.collapsed .nav-item span {
+            display: none;
+        }
+
+        /* Center icons in collapsed mode */
+        .sidebar.collapsed .nav-item {
+            justify-content: center;
+            padding: 14px;
+        }
+
+        .sidebar.collapsed .brand {
+            justify-content: center;
+            padding-left: 0;
+        }
+
+        .brand-icon {
+            display: none;
+            width: 42px;
+            height: 42px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 1.4rem;
+        }
+
+        .sidebar.collapsed .brand-icon {
+            display: flex;
+        }
+        
+        /* Tooltip behavior for collapsed nav items */
+        .sidebar.collapsed .nav-item {
+            position: relative;
+        }
+        
+        .sidebar.collapsed .nav-item:hover::after {
+            content: attr(title);
+            position: absolute;
+            left: 100%;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #1F2937;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            margin-left: 12px;
+            z-index: 1000;
+            pointer-events: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            font-weight: 500;
+            opacity: 0;
+            animation: fadeIn 0.2s forwards;
+        }
+        
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Sidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+        </button>
+
+        <a href="{% url 'home' %}" class="brand" title="EcoRide">
+            <span class="brand-text">ECO<span>RIDE</span></span>
+            <span class="brand-icon">E</span>
+        </a>
+        
+        <div class="nav-section">
+            <span class="nav-label">Overview</span>
+            {% if user.is_authenticated %}
+                <a href="{% url 'dashboard' %}" class="nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" title="Dashboard">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                    <span>Dashboard</span>
+                </a>
+                <a href="{% url 'my_rides' %}" class="nav-item {% if request.resolver_match.url_name == 'my_rides' %}active{% endif %}" title="My Journeys">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span>My Journeys</span>
+                </a>
+                <a href="{% url 'inbox' %}" class="nav-item {% if request.resolver_match.url_name == 'inbox' or request.resolver_match.url_name == 'ride_chat' %}active{% endif %}" title="Inbox">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                    <span>Inbox</span>
+                </a>
+                <a href="{% url 'ongoing_ride' %}" class="nav-item {% if request.resolver_match.url_name == 'ongoing_ride' %}active{% endif %}" title="Current Ride">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                    <span>Current Ride</span>
+                </a>
+            {% else %}
+                <a href="{% url 'login' %}" class="nav-item" title="Log In">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                    <span>Log In</span>
+                </a>
+                <a href="{% url 'signup' %}" class="nav-item" title="Sign Up">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                    <span>Sign Up</span>
+                </a>
+            {% endif %}
+        </div>
+
+        {% if user.is_authenticated %}
+        <div class="nav-section">
+            <span class="nav-label">Actions</span>
+            {% if user.role == 'RIDER' %}
+                <a href="{% url 'offer_ride' %}" class="nav-item {% if request.resolver_match.url_name == 'offer_ride' %}active{% endif %}" title="Offer Ride">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                    <span>Offer Ride</span>
+                </a>
+                <a href="{% url 'manage_requests' %}" class="nav-item {% if request.resolver_match.url_name == 'manage_requests' %}active{% endif %}" title="Requests">
+                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span>Requests</span>
+                </a>
+
+                <a href="{% url 'manage_rides' %}" class="nav-item {% if request.resolver_match.url_name == 'manage_rides' %}active{% endif %}" title="Manage Rides">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    <span>Manage Rides</span>
+                </a>
+
+            {% endif %}
+
+            {% if user.role == 'USER' %}
+                <a href="{% url 'search_rides' %}" class="nav-item {% if request.resolver_match.url_name == 'search_rides' %}active{% endif %}" title="Find Ride">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <span>Find a Ride</span>
+                </a>
+
+
+            {% endif %}
+        </div>
+        
+        <div class="nav-section" style="margin-top: auto;">
+             <form action="{% url 'logout' %}" method="post">
+                {% csrf_token %}
+                <button type="submit" class="nav-item" style="background:none; border:none; width:100%; cursor:pointer; color: var(--danger); display: flex; align-items: center; gap: 15px;" title="Sign Out">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    <span>Sign Out</span>
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <div class="main-container">
+            <!-- Top Header -->
+            <header class="header">
+                <div>
+                    <div class="page-title">{{ page_title|default:"Dashboard" }}</div>
+                    <div class="page-subtitle">Welcome back, {{ user.username|default:"Guest" }}</div>
+                </div>
+
+                {% if user.is_authenticated %}
+                <div class="user-profile" style="position: relative; cursor: pointer;" onclick="document.getElementById('userDropdown').classList.toggle('show')">
+                    <span class="wallet-pill">₹{{ user.wallet.balance|default:"0.00"|floatformat:2 }}</span>
+                    <a href="{% url 'add_funds' %}" style="width: 28px; height: 28px; background: #F3F4F6; border-radius: 50%; display: grid; place-items: center; color: var(--text-main); text-decoration: none; margin-right: 8px;">
+                        +
+                    </a>
+                    
+                    {% if user.profile_photo %}
+                        <div style="width:36px; height:36px; border-radius:50%; overflow:hidden; border: 2px solid var(--primary);">
+                             <img src="{{ user.profile_photo.url }}" alt="User" style="width:100%; height:100%; object-fit:cover;">
+                        </div>
+                    {% else %}
+                        <div style="width:36px; height:36px; background: linear-gradient(135deg, var(--primary), var(--bg-sidebar)); color:white; border-radius:50%; display:grid; place-items:center; font-weight:700;">
+                            {{ user.username|first|upper }}
+                        </div>
+                    {% endif %}
+
+                    <!-- Dropdown -->
+                    <div id="userDropdown" style="display: none; position: absolute; top: 120%; right: 0; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 180px; overflow: hidden; z-index: 1000; border: 1px solid var(--divider);">
+                        <a href="{% url 'profile' %}" style="display: block; padding: 12px 16px; text-decoration: none; color: var(--text-main); font-size: 0.95rem; border-bottom: 1px solid var(--divider);">My Profile</a>
+                        <form action="{% url 'logout' %}" method="post" style="margin: 0;">
+                            {% csrf_token %}
+                            <button type="submit" style="width: 100%; text-align: left; padding: 12px 16px; background: none; border: none; cursor: pointer; color: var(--danger); font-size: 0.95rem; font-family: inherit;">Logout</button>
+                        </form>
+                    </div>
+
+                    <style>
+                        .show { display: block !important; }
+                    </style>
+                </div>
+                {% endif %}
+            </header>
+
+            {% if messages %}
+                <div class="messages">
+                    {% for message in messages %}
+                        <div class="alert-message">
+                            <!-- Info Icon -->
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="16" x2="12" y2="12"></line>
+                                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                            </svg>
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <!-- Floating Chat Button - Only show if authenticated -->
+    <!-- Floating Chat Button - Only show if authenticated -->
+    {% if user.is_authenticated %}
+    <a href="{% url 'inbox' %}" class="fab-chat" title="Inbox" style="position: fixed; bottom: 40px; right: 40px;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span id="msgBadge" style="position: absolute; top: -5px; right: -5px; background: var(--danger); color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; display: {% if unread_count > 0 %}flex{% else %}none{% endif %}; align-items: center; justify-content: center; font-weight: bold; border: 2px solid white;">
+            {{ unread_count }}
+        </span>
+    </a>
+    
+    <!-- Notification Toast Container -->
+    <div id="toastContainer" style="position: fixed; bottom: 110px; right: 20px; z-index: 2000; width: 300px;"></div>
+    
+    <script>
+        // Real-time Message Notification System
+        let lastUnreadCount = parseInt("{{ unread_count|default:0 }}");
+        const msgBadge = document.getElementById('msgBadge');
+
+        function checkMessages() {
+            fetch("{% url 'check_new_messages' %}")
+                .then(response => response.json())
+                .then(data => {
+                    // Update Badge
+                    if (data.unread_count > 0) {
+                        msgBadge.style.display = 'flex';
+                        msgBadge.innerText = data.unread_count > 9 ? '9+' : data.unread_count;
+                    } else {
+                        msgBadge.style.display = 'none';
+                    }
+
+                    // Show Toast if count increased
+                    if (data.unread_count > lastUnreadCount && data.latest_message) {
+                        showToast(data.latest_message);
+                    }
+                    lastUnreadCount = data.unread_count;
+                })
+                .catch(err => console.error("Poll error:", err));
+        }
+
+        function showToast(msg) {
+            const toast = document.createElement('div');
+            toast.style.background = 'white';
+            toast.style.borderRadius = '12px';
+            toast.style.padding = '16px';
+            toast.style.marginBottom = '10px';
+            toast.style.boxShadow = '0 10px 25px rgba(0,0,0,0.15)';
+            toast.style.borderLeft = '4px solid var(--primary)';
+            toast.style.animation = 'slideIn 0.3s ease-out';
+            toast.style.cursor = 'pointer';
+            
+            toast.innerHTML = `
+                <div style="font-weight: 700; color: var(--text-main); margin-bottom: 4px;">
+                    New Message from ${msg.sender}
+                </div>
+                <div style="font-size: 0.9rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    ${msg.content}
+                </div>
+            `;
+            
+            // Mark as read on click and redirect
+            toast.onclick = function() {
+                // Ideally redirect to chat. We don't have Ride ID here in API, let's assume inbox for simplicity or update API.
+                // For now, redirect to Inbox.
+                window.location.href = "{% url 'inbox' %}";
+            };
+            
+            document.getElementById('toastContainer').appendChild(toast);
+            
+            // Auto remove after 5s
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 5000);
+        }
+
+        // Poll every 5 seconds
+        setInterval(checkMessages, 5000);
+        
+        // Add animation style
+        const style = document.createElement('style');
+        style.innerHTML = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+    {% endif %}
+
+    <!-- Libs -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+
+    <script>
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const toggleBtn = document.querySelector('.sidebar-toggle svg polyline');
+            sidebar.classList.toggle('collapsed');
+            
+            const isCollapsed = sidebar.classList.contains('collapsed');
+            localStorage.setItem('sidebarCollapsed', isCollapsed);
+            
+            // Adjust SVG chevron
+            // Actually CSS handles rotation.
+        }
+
+        // Initialize state
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedState = localStorage.getItem('sidebarCollapsed');
+            if (savedState === 'true') {
+                document.getElementById('sidebar').classList.add('collapsed');
+            }
+        });
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

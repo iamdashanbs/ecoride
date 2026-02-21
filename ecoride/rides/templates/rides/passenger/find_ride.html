@@ -1,0 +1,39 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div class="glass-card zero-gravity" style="max-width: 900px; margin: 3rem auto; padding: 2rem;">
+    <h2 style="color: var(--neon-cyan); margin-bottom: 2rem;">AVAILABLE PROTOCOLS (RIDES)</h2>
+
+    {% if available_rides %}
+        <div style="display: grid; gap: 1.5rem;">
+        {% for ride in available_rides %}
+            <div class="glass-card" style="padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; border: 1px solid rgba(255,255,255,0.1);">
+                
+                <div style="flex-grow: 1;">
+                    <div style="font-size: 1.3rem; font-weight: bold; color: white; display: flex; align-items: center; gap: 10px;">
+                        {{ ride.start_location }} 
+                        <span style="color: var(--neon-purple)">➔</span> 
+                        {{ ride.end_location }}
+                    </div>
+                    
+                    <div style="margin-top: 10px; color: #aaa; font-size: 0.9rem; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>PILOT: <span style="color: var(--neon-cyan)">{{ ride.driver.username }}</span></div>
+                        <div>DEPARTURE: <span style="color: white">{{ ride.departure_time|date:"M d, H:i" }}</span></div>
+                        <div>SEATS: <span style="color: white">{{ ride.available_seats }}</span></div>
+                        <div>FARE (EST): <span style="color: #ffd700; font-family: 'Orbitron'">₹{{ ride.current_price_per_seat|default:ride.total_trip_cost }}</span></div>
+                    </div>
+                </div>
+
+                <a href="{% url 'request_ride' ride.id %}" class="btn-cyber" style="margin-left: 20px;">
+                    BOOK SEAT
+                </a>
+            </div>
+        {% endfor %}
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 3rem; color: #666;">
+            NO ACTIVE RIDE PROTOCOLS DETECTED IN SECTOR.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

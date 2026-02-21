@@ -1,0 +1,387 @@
+{% extends 'rides/base.html' %}
+
+{% block extra_head %}
+<!-- Reusing styles from add_ride as layout is identical -->
+<style>
+    .offer-grid {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 2rem;
+        height: calc(100vh - 140px);
+    }
+    .form-panel {
+        padding: 2rem;
+        background: var(--bg-card);
+        border-radius: var(--radius-main);
+        box-shadow: var(--shadow-card);
+        border: 1px solid rgba(0,0,0,0.02);
+        overflow-y: auto;
+        height: 100%;
+        box-sizing: border-box;
+    }
+    .map-panel {
+        height: 100%;
+        width: 100%;
+        border-radius: var(--radius-main);
+        overflow: hidden;
+        border: 1px solid rgba(0,0,0,0.02);
+        box-shadow: var(--shadow-card);
+    }
+    .input-group {
+        margin-bottom: 2rem;
+        position: relative;
+    }
+    .autocomplete-items {
+        position: absolute;
+        border: 1px solid var(--divider);
+        border-radius: 0 0 12px 12px;
+        z-index: 9999;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        max-height: 200px;
+        overflow-y: auto;
+    }
+    .autocomplete-items div {
+        padding: 12px 16px;
+        cursor: pointer;
+        border-bottom: 1px solid var(--divider);
+        color: var(--text-main);
+        font-size: 0.95rem;
+    }
+    .autocomplete-items div:hover {
+        background-color: #F9FAFB;
+        color: var(--primary);
+    }
+    /* TAG STYLES */
+    .datetime-tags-container {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    .dt-tag-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .dt-tag {
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 0.8rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: transform 0.1s, opacity 0.2s, background 0.2s;
+        border: 1px solid transparent;
+        user-select: none;
+    }
+    .dt-tag:active {
+        transform: scale(0.96);
+    }
+    .date-tag {
+        background: #ECFDF5;
+        color: var(--primary);
+    }
+    .date-tag:hover {
+        background: #D1FAE5;
+    }
+    .time-tag {
+        background: #F3F4F6;
+        color: var(--text-secondary);
+    }
+    .time-tag:hover {
+        background: #E5E7EB;
+        color: var(--text-main);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="offer-grid">
+    <!-- Left Panel: Form -->
+    <div class="form-panel">
+        <h2 style="color: var(--text-main); margin-top: 0; margin-bottom: 0.5rem; font-size: 1.5rem;">Offer a Ride</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 2rem; font-size: 0.9rem;">Quickly schedule a new journey.</p>
+        
+        <form method="POST" id="rideForm">
+            {% csrf_token %}
+            
+            <div class="input-group">
+                <label>Start Location</label>
+                <input type="text" id="start_location" name="start_location" placeholder="Search or Click on Map..." autocomplete="off">
+                <div id="start-list" class="autocomplete-items"></div>
+                <input type="hidden" id="start_lat" name="start_lat">
+                <input type="hidden" id="start_lng" name="start_lng">
+            </div>
+
+            <div class="input-group">
+                <label>Destination</label>
+                <input type="text" id="end_location" name="end_location" placeholder="Search or Click on Map..." autocomplete="off">
+                <div id="end-list" class="autocomplete-items"></div>
+                <input type="hidden" id="end_lat" name="end_lat">
+                <input type="hidden" id="end_lng" name="end_lng">
+            </div>
+
+            <div class="input-group">
+                <label>Date & Time</label>
+                <div class="datetime-tags-container">
+                    <!-- Date Tags -->
+                    <div class="dt-tag-row">
+                        <span class="dt-tag date-tag" onclick="setDate('today')" title="Set to Today">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            Today
+                        </span>
+                        <span class="dt-tag date-tag" onclick="setDate('tomorrow')" title="Set to Tomorrow">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            Tomorrow
+                        </span>
+                    </div>
+                    <!-- Time Tags -->
+                    <div class="dt-tag-row">
+                         <span class="dt-tag time-tag" onclick="setTime('morning')" title="09:00 AM">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            Morning
+                        </span>
+                        <span class="dt-tag time-tag" onclick="setTime('afternoon')" title="01:00 PM">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            Afternoon
+                        </span>
+                        <span class="dt-tag time-tag" onclick="setTime('evening')" title="06:00 PM">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            Evening
+                        </span>
+                        <span class="dt-tag time-tag" onclick="setTime('now')" title="Current Time">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            Now
+                        </span>
+                    </div>
+                </div>
+                <input type="datetime-local" id="departure_time" name="departure_time" required class="form-control" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--divider);">
+            </div>
+
+            <div class="input-group">
+                <label>Total Distance (km)</label>
+                <input type="text" id="distance_display" readonly style="color: var(--text-secondary); cursor: not-allowed; background: #F3F4F6;">
+            </div>
+
+            <div class="input-group">
+                <label>Available Seats</label>
+                <input type="number" name="available_seats" value="3" min="1" max="6">
+            </div>
+
+            <div class="input-group">
+                <label>Price (₹)</label>
+                <input type="number" step="0.01" id="price_display" name="price" style="background: rgba(16, 185, 129, 0.1); color: var(--primary); font-weight: 700; border-color: var(--primary);">
+            </div>
+
+            <button type="submit" class="btn-primary" style="width: 100%; margin-top: 1rem; padding: 16px; font-size: 1rem;">
+                Initiate Ride Protocol
+            </button>
+        </form>
+    </div>
+
+    <!-- Right Panel: Map -->
+    <div id="map" class="map-panel"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Initialize Map centered on Bangalore
+    var map = L.map('map').setView([12.9716, 77.5946], 12); 
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        maxZoom: 19
+    }).addTo(map);
+
+    var startMarker = null;
+    var endMarker = null;
+    var routeControl = null;
+
+    var greenIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    var redIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    // Map Click Handler
+    map.on('click', function(e) {
+        if (!startMarker) {
+            startMarker = L.marker(e.latlng, {icon: greenIcon}).addTo(map);
+            document.getElementById('start_lat').value = e.latlng.lat;
+            document.getElementById('start_lng').value = e.latlng.lng;
+            reverseGeocode(e.latlng.lat, e.latlng.lng, 'start_location');
+        } else if (!endMarker) {
+            endMarker = L.marker(e.latlng, {icon: redIcon}).addTo(map);
+            document.getElementById('end_lat').value = e.latlng.lat;
+            document.getElementById('end_lng').value = e.latlng.lng;
+            reverseGeocode(e.latlng.lat, e.latlng.lng, 'end_location');
+            
+            if (routeControl) map.removeControl(routeControl);
+
+            routeControl = L.Routing.control({
+                waypoints: [L.latLng(startMarker.getLatLng()), L.latLng(endMarker.getLatLng())],
+                lineOptions: { styles: [{color: '#10B981', opacity: 0.8, weight: 6}] },
+                createMarker: function() { return null; }, 
+                show: false, 
+                addWaypoints: false
+            }).on('routesfound', function(e) {
+                var distKm = e.routes[0].summary.totalDistance / 1000;
+                calculatePrice(distKm);
+            }).addTo(map);
+
+        } else {
+            // Reset
+            map.removeLayer(startMarker);
+            map.removeLayer(endMarker);
+            if (routeControl) map.removeControl(routeControl);
+            routeControl = null;
+            startMarker = L.marker(e.latlng, {icon: greenIcon}).addTo(map);
+            endMarker = null;
+            document.getElementById('start_lat').value = e.latlng.lat;
+            document.getElementById('start_lng').value = e.latlng.lng;
+            document.getElementById('end_lat').value = '';
+            document.getElementById('end_lng').value = '';
+            document.getElementById('price_display').value = '';
+            reverseGeocode(e.latlng.lat, e.latlng.lng, 'start_location');
+            document.getElementById('end_location').value = '';
+        }
+    });
+
+    function setDate(day) {
+        const input = document.getElementById('departure_time');
+        // Parse current value or default to now
+        let current = input.value ? new Date(input.value) : new Date();
+        const now = new Date();
+        
+        // Handle invalid date case
+        if (isNaN(current.getTime())) current = new Date();
+
+        if (day === 'today') {
+            current.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+        } else if (day === 'tomorrow') {
+            const tmrw = new Date(now);
+            tmrw.setDate(tmrw.getDate() + 1);
+            current.setFullYear(tmrw.getFullYear(), tmrw.getMonth(), tmrw.getDate());
+        }
+        
+        // Format to step-compatible string (local time)
+        const tzOffset = current.getTimezoneOffset() * 60000;
+        const localISOTime = (new Date(current - tzOffset)).toISOString().slice(0, 16);
+        input.value = localISOTime;
+    }
+
+    function setTime(period) {
+        const input = document.getElementById('departure_time');
+        let current = input.value ? new Date(input.value) : new Date();
+        const now = new Date();
+        
+        if (isNaN(current.getTime())) current = new Date(); // Default if empty
+
+        if (period === 'morning') {
+            current.setHours(9, 0, 0, 0);
+        } else if (period === 'afternoon') {
+            current.setHours(13, 0, 0, 0);
+        } else if (period === 'evening') {
+            current.setHours(18, 0, 0, 0);
+        } else if (period === 'now') {
+            current.setHours(now.getHours(), now.getMinutes());
+        }
+
+        const tzOffset = current.getTimezoneOffset() * 60000;
+        const localISOTime = (new Date(current - tzOffset)).toISOString().slice(0, 16);
+        input.value = localISOTime;
+    }
+
+    function calculatePrice(distanceKm) {
+        if (distanceKm) {
+            document.getElementById('distance_display').value = distanceKm.toFixed(2);
+            var price = 40 + (distanceKm * 12); 
+            document.getElementById('price_display').value = price.toFixed(2);
+        }
+    }
+
+    // Geocoding - OpenCage API
+    const OPENCAGE_API_KEY = '{{ OPENCAGE_API_KEY|default:"YOUR_OPENCAGE_API_KEY" }}';
+    
+    async function reverseGeocode(lat, lng, inputId) {
+        try {
+            const response = await fetch(`https://api.opencagedata.com/geocode/v1/json?q=${lat}+${lng}&key=${OPENCAGE_API_KEY}`);
+            const data = await response.json();
+            if(data.results && data.results.length > 0) {
+                document.getElementById(inputId).value = data.results[0].formatted;
+            }
+        } catch (error) { console.error('Error:', error); }
+    }
+
+    function setupAutocomplete(inputId, listId, latId, lngId) {
+        const input = document.getElementById(inputId);
+        const list = document.getElementById(listId);
+        
+        input.addEventListener('input', async function() {
+            const query = this.value;
+            if (query.length < 3) return;
+            list.innerHTML = '';
+            const response = await fetch(`https://api.opencagedata.com/geocode/v1/json?q=${encodeURIComponent(query)}&key=${OPENCAGE_API_KEY}&limit=5&countrycode=in`);
+            const data = await response.json();
+            if(data.results) {
+                data.results.forEach(item => {
+                    const div = document.createElement('div');
+                    div.innerHTML = item.formatted;
+                    div.addEventListener('click', function() {
+                        input.value = item.formatted;
+                        document.getElementById(latId).value = item.geometry.lat;
+                        document.getElementById(lngId).value = item.geometry.lng;
+                        list.innerHTML = '';
+                        var latlng = [item.geometry.lat, item.geometry.lng];
+                        if (inputId === 'start_location') {
+                            if (startMarker) map.removeLayer(startMarker);
+                            startMarker = L.marker(latlng, {icon: greenIcon}).addTo(map);
+                            map.panTo(latlng);
+                        } else {
+                            if (endMarker) map.removeLayer(endMarker);
+                            endMarker = L.marker(latlng, {icon: redIcon}).addTo(map);
+                            if (startMarker) {
+                                if (routeControl) map.removeControl(routeControl);
+                                routeControl = L.Routing.control({
+                                    waypoints: [L.latLng(startMarker.getLatLng()), L.latLng(endMarker.getLatLng())],
+                                    lineOptions: { styles: [{color: '#10B981', opacity: 0.8, weight: 6}] },
+                                    createMarker: function() { return null; },
+                                    show: false,
+                                    addWaypoints: false
+                                }).on('routesfound', function(e) {
+                                    var distKm = e.routes[0].summary.totalDistance / 1000;
+                                    calculatePrice(distKm);
+                                }).addTo(map);
+                            }
+                        }
+                    });
+                    list.appendChild(div);
+                });
+            }
+        });
+        document.addEventListener('click', function(e) {
+            if (e.target !== input) list.innerHTML = '';
+        });
+    }
+
+    setupAutocomplete('start_location', 'start-list', 'start_lat', 'start_lng');
+    setupAutocomplete('end_location', 'end-list', 'end_lat', 'end_lng');
+</script>
+{% endblock %}

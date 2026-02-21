@@ -1,0 +1,41 @@
+{% extends 'rides/base.html' %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 2rem auto; padding: 2.5rem; background: var(--bg-card); border-radius: 20px; box-shadow: var(--shadow-card);">
+    <h2 style="font-size: 1.8rem; margin-bottom: 2rem; color: var(--text-main); font-weight: 700;">Edit Ride Request</h2>
+    
+    <div style="background: #F9FAFB; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem;">
+        <div style="font-weight: 700; font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--text-main);">
+            {{ req.ride.start_location }} → {{ req.ride.end_location }}
+        </div>
+        <div style="color: var(--text-secondary); font-size: 0.95rem;">
+            Pilot: {{ req.ride.driver.username }} • {{ req.ride.departure_time|date:"M d, H:i" }}
+        </div>
+    </div>
+    
+    <form method="post" class="needs-validation" novalidate>
+        {% csrf_token %}
+        
+        <div class="form-group">
+            <label for="{{ form.seats_needed.id_for_label }}">Seats Needed</label>
+            {{ form.seats_needed }}
+            {% if form.seats_needed.errors %}<div style="color:red; font-size:0.8rem;">{{ form.seats_needed.errors }}</div>{% endif %}
+            <small style="color:red; display:block; margin-top:5px;">Check with the driver if you need more seats than available.</small>
+        </div>
+        
+        <div class="form-group">
+             <label for="{{ form.payment_method.id_for_label }}">Payment Method</label>
+             {{ form.payment_method }}
+        </div>
+        
+        <div class="form-group">
+             <!-- If RideRequestForm includes price, we can show it, usually it's calculated but maybe editable? Default form has seats/payment -->
+        </div>
+
+        <div style="display: flex; gap: 15px; margin-top: 2rem;">
+            <button type="submit" class="btn-primary" style="flex: 1;">Update Request</button>
+            <a href="{% url 'my_requests' %}" class="btn-primary" style="flex: 1; background: #E5E7EB; color: #374151;">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

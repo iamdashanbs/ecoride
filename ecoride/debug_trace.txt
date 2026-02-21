@@ -1,0 +1,6 @@
+Starting test...
+View executed. Status: 302
+Restored check_status mock.
+Final Balance: 0.00
+Transaction Status: PENDING
+FAILURE

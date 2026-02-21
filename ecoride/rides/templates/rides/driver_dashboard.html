@@ -1,0 +1,132 @@
+{% extends 'rides/base.html' %}
+
+{% block extra_head %}
+<style>
+    .status-card {
+        background: white;
+        padding: 2rem;
+        border-radius: var(--radius-main);
+        box-shadow: var(--shadow-card);
+        text-align: center;
+        margin-bottom: 2rem;
+    }
+    
+    .pulse-ring {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        background: #10B981;
+        border-radius: 50%;
+        animation: ring-pulse 2s infinite;
+        margin-right: 10px;
+        vertical-align: middle;
+    }
+    
+    @keyframes ring-pulse {
+        0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+        70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+    <h2 class="page-title">Pilot Dashboard</h2>
+    
+    <div class="status-card">
+        <h3 style="margin-top: 0;">Live Tracking Active</h3>
+        <div style="font-size: 1.2rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
+            <span class="pulse-ring"></span>
+            Broadcasting Location...
+        </div>
+        
+        <div id="statusLog" style="height: 150px; overflow-y: auto; background: #F9FAFB; padding: 1rem; border-radius: 12px; font-family: monospace; font-size: 0.9rem; text-align: left; border: 1px solid var(--divider);">
+            <div>> Initializing GPS...</div>
+        </div>
+    </div>
+    
+    <!-- Integration Note -->
+    <div class="eco-card" style="padding: 1.5rem;">
+        <h4 style="margin-top: 0;">Integration Guide</h4>
+        <p>This dashboard simulates the background tracking engine. In a production app, this logic runs within the "Ongoing Ride" view.</p>
+        <a href="{% url 'ongoing_ride' %}" class="btn-primary">Go to Active Ride</a>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const statusLog = document.getElementById('statusLog');
+    
+    function log(msg) {
+        const div = document.createElement('div');
+        div.innerText = `> ${msg}`;
+        statusLog.prepend(div);
+    }
+
+    if (navigator.geolocation) {
+        log("GPS Supported. Starting Watch...");
+        
+        navigator.geolocation.watchPosition(success, error, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+        });
+        
+    } else {
+        log("GPS Not Supported!");
+    }
+    
+    function success(position) {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        
+        // In a real scenario, we'd pick the active ride ID. 
+        // For this demo, let's assume we fetch it or it's passed in context.
+        // I'll grab a dummy ID or the latest ride from context if available.
+        // Since this is a standalone template, let's assume valid context is passed or we just demonstrate the API call.
+        
+        // We need a ride_id. Let's assume the view passing this template provides 'active_ride_id'.
+        // If not, we fail gracefully.
+        const rideId = "{{ active_ride_id|default:'' }}"; 
+        
+        if (!rideId) {
+            log(`Location: ${lat.toFixed(4)}, ${lng.toFixed(4)} (No Active Ride ID)`);
+            return;
+        }
+
+        // Send to Backend
+        fetch("{% url 'update_location' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                lat: lat,
+                lng: lng,
+                ride_id: rideId
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                log(`Sent: ${lat.toFixed(4)}, ${lng.toFixed(4)} | Geofence: ${data.geofence}`);
+                if (data.geofence === 'arriving') {
+                    // Update UI to show arriving status if needed
+                    document.querySelector('.pulse-ring').style.background = '#F59E0B'; // Orange for arriving
+                }
+            } else {
+                log(`Error: ${data.message}`);
+            }
+        })
+        .catch(err => log(`Network Error: ${err}`));
+    }
+    
+    function error(err) {
+        log(`GPS Error: ${err.message}`);
+    }
+</script>
+{% endblock %}
